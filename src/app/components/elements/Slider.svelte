@@ -4,111 +4,130 @@
     export let images = [];
     export let params = {
         id: "slide",
-        heightImg: 242,
-        widthSlider: 880,
-        heightSlider: 250,
-        minHeightSlider: 250,
-        minWidthSlider: 440,
-        scrollParam: 440,
     };
 
-    let windowWidth, windowHeight, height, width;
     let isScrolling = false;
-
-    $: if (windowWidth < 1700) {
-        height = params.minHeightSlider;
-        width = params.minWidthSlider;
-    } else {
-        height = params.heightSlider;
-        width = params.widthSlider;
-    }
 
     function scroll(type) {
         if (isScrolling) return;
-        let element = document.querySelector(`#${params.id}`);
+        const element = document.querySelector(`#${params.id}`);
+        if (!element) return;
 
-        switch (type.toLowerCase()) {
-            case "right":
-                if (
-                    element.scrollLeft + params.scrollParam <
-                    element.childElementCount * 340
-                ) {
-                    isScrolling = true;
-                    element.scrollLeft += params.scrollParam;
-                    setTimeout(() => (isScrolling = false), 650);
-                }
-                break;
+        const scrollAmount = Math.max(240, element.clientWidth * 0.75);
 
-            case "left":
-                if (element.scrollLeft > 0) {
-                    isScrolling = true;
-                    element.scrollLeft -= params.scrollParam;
-                    setTimeout(() => (isScrolling = false), 650);
-                }
-                break;
+        if (type.toLowerCase() === "right") {
+            isScrolling = true;
+            element.scrollBy({ left: scrollAmount, behavior: "smooth" });
+            setTimeout(() => (isScrolling = false), 450);
+        } else if (type.toLowerCase() === "left") {
+            isScrolling = true;
+            element.scrollBy({ left: -scrollAmount, behavior: "smooth" });
+            setTimeout(() => (isScrolling = false), 450);
         }
     }
 </script>
 
-<svelte:window bind:outerWidth={windowWidth} bind:outerHeight={windowHeight} />
+<div class="slider-wrapper">
+    <button
+        type="button"
+        class="slider-nav-btn back"
+        onclick={() => scroll("left")}
+        aria-label="Предыдущие кадры"
+    >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+    </button>
 
-<div class="slider" style="--height: {height}px; --width: {width}px;">
-    <button class="slider-button back" onclick={() => scroll("left")}>‹</button>
-    <div id={params.id} class="slider">
-        {#each images as img}
-            <SliderItem
-                src={img}
-                size={{
-                    width: 433,
-                    height: params.heightImg,
-                }}
-            />
+    <div id={params.id} class="slider-track">
+        {#each images as img, idx (img || idx)}
+            <SliderItem src={img} alt="Кадр {idx + 1}" />
         {/each}
     </div>
-    <button class="slider-button next" onclick={() => scroll("right")}>›</button>
+
+    <button
+        type="button"
+        class="slider-nav-btn next"
+        onclick={() => scroll("right")}
+        aria-label="Следующие кадры"
+    >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+    </button>
 </div>
 
 <style>
-    .slider {
+    .slider-wrapper {
         position: relative;
-        height: var(--height);
-        width: var(--width);
+        width: 100%;
+        max-width: 1080px;
+        height: clamp(140px, 22vh, 230px);
         display: flex;
-        overflow: hidden;
+        align-items: stretch;
+        box-sizing: border-box;
+    }
+
+    .slider-track {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
         scroll-behavior: smooth;
-        align-items: center;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        box-sizing: border-box;
+        border-radius: 14px;
     }
 
-    .slider img {
-        object-fit: cover;
-        transition: all 0.7s;
-        border-radius: 16px;
+    .slider-track::-webkit-scrollbar {
+        display: none;
     }
 
-    .slider-button {
+    .slider-nav-btn {
         position: absolute;
-        z-index: 5;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 10;
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 20px;
-        height: 30px;
-        background-color: var(--alt-background-color);
-        border-radius: 10px;
-        transition: all 0.3s;
-        font-size: 1.1em;
-        padding-bottom: 4px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background-color: rgba(24, 24, 27, 0.85);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        padding: 0;
+        opacity: 0.9;
     }
 
-    .slider-button:hover {
-        background-color: #575353;
+    .slider-nav-btn:hover {
+        background-color: rgba(40, 40, 45, 0.98);
+        border-color: rgba(255, 255, 255, 0.3);
+        transform: translateY(-50%) scale(1.08);
+        opacity: 1;
+    }
+
+    .slider-nav-btn:active {
+        transform: translateY(-50%) scale(0.95);
     }
 
     .back {
-        left: 15px;
+        left: 8px;
     }
 
     .next {
-        right: 15px;
+        right: 8px;
     }
 </style>

@@ -4,10 +4,13 @@ const package = require('./package.json');
 
 module.exports = {
   packagerConfig: {
-    asar: true,
-    appBundleId: "com.ds1nc.anidesk",
-    name: "AniDesk",
-    appCopyright: "DesConnet, hack1exe",
+    arch: 'x64',
+    asar: {
+      unpack: "**/{@ffmpeg-installer/**,*.node}",
+    },
+    appBundleId: "com.ar3sss.anisu",
+    name: "Anisu",
+    appCopyright: "Ar3sSs-dev",
     icon: "icon/icon",
   },
   rebuildConfig: {},
@@ -15,26 +18,27 @@ module.exports = {
     {
       name: '@electron-forge/maker-squirrel',
       config: {
-        name: 'AniDesk',
-        iconUrl: "https://anidesk.ds1nc.ru/anidesk-icon.ico",
-        setupExe: `${package.name}-${package.version}-win32.exe`,
+        arch: 'x64',
+        name: 'Anisu',
+        iconUrl: "https://raw.githubusercontent.com/Ar3sSs-dev/re-AniDesk/main/icon/icon.ico",
+        setupExe: `${package.name}-${package.version}-x64.exe`,
         setupIcon: 'icon/icon.ico',
         loadingGif: 'icon/install-anim.gif'
       },
     },
     {
       name: '@electron-forge/maker-zip',
-      platforms: ['darwin', 'linux'],
+      platforms: ['win32', 'darwin', 'linux'],
     },
     {
       name: '@electron-forge/maker-deb',
       config: {
         options: {
-          name: "anidesk",
-          productName: "AniDesk",
+          name: "anisu",
+          productName: "Anisu",
           icon: "icon/icon.ico",
-          maintainer: 'DesConnet, hack1exe',
-          homepage: "https://anidesk.ds1nc.ru",
+          maintainer: 'Ar3sSs-dev',
+          homepage: "https://github.com/Ar3sSs-dev/re-AniDesk",
         }
       },
     },

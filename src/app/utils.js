@@ -16,12 +16,22 @@ module.exports = {
     playerDefaultSettings: {
         autoplayEpisode: true,
         rememberTime: false,
+        aniSkipEnabled: true,
+        autoSkipOpening: true,
+        autoSkipEnding: true,
+        sleepTimer: 0,
+        enableSMTC: false,
+        enableScreenshot: false,
+        enableGifMaker: false,
+        enableThumbnailScrubbing: true,
+        enableNextEpisodePrebuffer: true,
+        enableShikimoriSync: true,
         defaultAspectRatio: "16-9",
         saveUserVolume: {
-            enabled: false,
+            enabled: true,
             lastValue: null
         },
-        defaultVolume: 50,
+        defaultVolume: 100,
         opacityInterface: 50,
         timeHideInterface: 5000,
         hotkeys: {
@@ -39,12 +49,16 @@ module.exports = {
     guiDefaultSettings: {
         theme: "dark",
         releaseCardType: "full-row",
+        defaultHomeFeed: 1,
+        defaultBookmarksCategory: 1,
+        defaultBookmarksSort: 1,
     },
 
     playingDefaultSettings: {
         defaultQuality: 1080,
         defaultSource: null,
-        disableHistory: false
+        disableHistory: false,
+        rememberVariantAndSource: true
     },
 
     downloadDefaultSettings: {
@@ -55,6 +69,24 @@ module.exports = {
         enabled: false,
         mode: 15
     },
+
+    homeFeedValues: [
+        { label: "Последние (Лента обновлений)", value: 1 },
+        { label: "Моя вкладка (Персональный фильтр)", value: 0 },
+        { label: "Онгоинги (Выходящие)", value: 2 },
+        { label: "Анонсы (Скоро выйдут)", value: 3 },
+        { label: "Завершенные (Релизы)", value: 4 },
+        { label: "Фильмы (Полнометражные)", value: 5 },
+    ],
+
+    bookmarksCategoryValues: [
+        { label: "Смотрю (Активный просмотр)", value: 1 },
+        { label: "Избранное (Любимое)", value: 0 },
+        { label: "В планах (Буду смотреть)", value: 2 },
+        { label: "Просмотрено (Завершенные)", value: 3 },
+        { label: "Отложено (На потом)", value: 4 },
+        { label: "Брошено (Не понравилось)", value: 5 },
+    ],
 
     endpointValues: [
         { label: "api-s.anixsekai.com", value: "api-s.anixsekai.com" },
@@ -97,10 +129,11 @@ module.exports = {
     ],
 
     aspectRatioValues: [
+        { label: "Оригинальное", value: "original" },
         { label: "16:9", value: "16-9" },
         { label: "4:3", value: "4-3" },
-        { label: "Fit", value: "fit" },
-        { label: "Оригинальное", value: "original" },
+        { label: "Растянуть", value: "stretch" },
+        { label: "Заполнение", value: "cover" },
     ],
 
     playerSpeedValues: [
@@ -109,6 +142,16 @@ module.exports = {
         { label: "1.25x", value: 1.25 },
         { label: "1.5x", value: 1.5 },
         { label: "2x", value: 2.0 }
+    ],
+
+    sleepTimerValues: [
+        { label: "Выкл.", value: 0 },
+        { label: "5 мин", value: 5 },
+        { label: "10 мин", value: 10 },
+        { label: "15 мин", value: 15 },
+        { label: "30 мин", value: 30 },
+        { label: "45 мин", value: 45 },
+        { label: "60 мин", value: 60 }
     ],
 
     collectionSortValues: [
@@ -122,8 +165,8 @@ module.exports = {
     ],
 
     themeValues: [
-        { label: "Темная", value: "dark" },
-        { label: "Светлая (Не оптимизированная)", value: "light" }
+        { label: "Тёмная (По умолчанию)", value: "dark" }
+
     ],
 
     upscaleValues: [

@@ -49,10 +49,11 @@
 <div
     bind:this={dropdownElem}
     class="dropdown-wrapper"
+    class:disabled
     on:click={() => !disabled && (showed = !showed)}
-    style="--width: {width}px; --height: {height}px; --radius: {radius}px;"
+    style="--width: {typeof width === 'number' ? width + 'px' : width}; --height: {typeof height === 'number' ? height + 'px' : height}; --radius: {radius}px;"
 >
-    <button class="dropdown-btn">
+    <button class="dropdown-btn" title={title || placeholder} {disabled}>
         <div class="value-info items-center flex-row">
             {#if values?.find((v) => v.value === value)?.icon}
                 <img

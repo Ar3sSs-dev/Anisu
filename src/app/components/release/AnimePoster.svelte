@@ -42,7 +42,19 @@
         },
     ];
 
-    let style = posterStyles[posterStyle];
+    function getHQPosterUrl(url) {
+        if (!url) return "";
+        let hq = url;
+        if (hq.includes('/preview/')) hq = hq.replace('/preview/', '/original/');
+        if (hq.includes('_thumbnail')) hq = hq.replace('_thumbnail', '');
+        if (hq.includes('w=200') || hq.includes('w=150') || hq.includes('w=300')) {
+            hq = hq.replace(/w=\d+/, 'w=600');
+        }
+        return hq;
+    }
+
+    $: style = posterStyles[posterStyle] ?? posterStyles[0];
+    $: posterSrc = getHQPosterUrl(posterInfo?.poster);
 </script>
 
 <div
@@ -54,35 +66,44 @@
 --shadow-color: var({style.shadowColor}); 
 --color: var({style.color}, transparent); 
 --border-enabled: {style.borderEnabled ? 'solid' : 'none'}; 
---z-index: {(style.borderEnabled ? -1 : 0) + zIndex}"
+--z-index: {zIndex}"
 >
-    <div
-        class="anime-poster-text"
-        style:display={style.borderEnabled ? "flex" : "none"}
-    >
-        {style.text}
-    </div>
     <div class="anime-poster-skeleton" class:hide={!isLoading}></div>
     <img
         loading="eager" decoding="async"
         class:anime-poster-shadow={shadow}
         width={size.width}
         height={size.height}
-        src={posterInfo.poster}
-        alt={posterInfo.title}
+        src={posterSrc}
+        alt={posterInfo?.title ?? ""}
         onload={() => (isLoading = false)}
         style:opacity={isLoading ? 0 : 1}
     />
+    {#if style.borderEnabled}
+        <div class="anime-poster-text">
+            {style.text}
+        </div>
+    {/if}
 </div>
 
 <style>
+    .anime-poster {
+        position: relative;
+        width: var(--width);
+        height: var(--height);
+        min-width: var(--width);
+        min-height: var(--height);
+        cursor: pointer;
+    }
+
     .anime-poster img {
+        width: 100%;
+        height: 100%;
         border-radius: var(--border-radius);
         outline-color: var(--color);
         outline-style: var(--border-enabled);
         outline-width: 3px;
         object-fit: cover;
-        /* Рендеринг без артефактов при scale-трансформации */
         backface-visibility: hidden;
         -webkit-backface-visibility: hidden;
         image-rendering: -webkit-optimize-contrast;
@@ -98,36 +119,43 @@
         border-radius: var(--border-radius);
         background-color: var(--skeleton-background-color);
         position: absolute;
-        z-index: calc(var(--z-index) - 1);
+        top: 0;
+        left: 0;
+        z-index: 1;
         animation: skeletonAnimation 3s ease-in-out 100ms infinite forwards;
-    }
-
-    .anime-poster {
-        position: relative;
-        min-width: var(--width);
-        min-height: var(--height);
     }
 
     .anime-poster-text {
         position: absolute;
-        bottom: 0;
-        z-index: calc(var(--z-index) + 1);
+        bottom: -2.5px;
+        left: -1px;
+        right: -1px;
+        width: calc(100% + 2px);
+        height: 30px;
+        margin: 0;
+        border-radius: 14px 14px var(--border-radius) var(--border-radius);
+        background-color: var(--color);
+        display: flex;
         justify-content: center;
         align-items: center;
-        background-color: var(--color);
-        width: 100%;
-        height: 25px;
-        margin-bottom: 6px;
-        border-radius: 60px;
+        text-align: center;
         color: #ffffff;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        line-height: 1;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        pointer-events: none;
+        box-sizing: border-box;
+        z-index: 10;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: geometricPrecision;
     }
 
     .anime-poster-shadow {
-        -webkit-box-shadow: 4px 4px 8px 0px
-            var(--shadow-color, rgba(34, 60, 80, 0.2));
-        -moz-box-shadow: 4px 4px 8px 0px
-            var(--shadow-color, rgba(34, 60, 80, 0.2));
-        box-shadow: 4px 4px 8px 0px var(--shadow-color, rgba(34, 60, 80, 0.2));
+        -webkit-box-shadow: 4px 4px 12px 0px
+            var(--shadow-color, rgba(0, 0, 0, 0.4));
+        box-shadow: 4px 4px 12px 0px var(--shadow-color, rgba(0, 0, 0, 0.4));
     }
 </style>

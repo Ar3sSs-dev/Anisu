@@ -14,6 +14,8 @@
     import FriendsModal from "../components/profile/FriendsModal.svelte";
     import VotedReleasesModal from "../components/profile/VotedReleasesModal.svelte";
     import Bookmarks from "./Bookmarks.svelte";
+    import BaseAltButton from "../components/buttons/BaseAltButton.svelte";
+    import NetworkErrorPlaceholder from "../components/gui/NetworkErrorPlaceholder.svelte";
 
     let showFriendsModal, showBookmarksModal, showVotesReleasesModal = false;
     let modalSubTitle = null;
@@ -21,8 +23,22 @@
     import { optimisticVotes } from "../stores.js";
     import { get } from "svelte/store";
 
+    function resolveProfileId() {
+        if (typeof args === 'number' || typeof args === 'string') return args;
+        if (args && typeof args === 'object' && args.id) return args.id;
+        try {
+            const raw = localStorage.getItem("user_token");
+            if (raw && raw !== "null") {
+                const parsed = JSON.parse(raw);
+                if (parsed?.id) return parsed.id;
+            }
+        } catch (_) {}
+        return args;
+    }
+
     async function getProfile() {
-        const profileInfo = await anixApi.profile.info(args);
+        const profileId = resolveProfileId();
+        const profileInfo = await anixApi.profile.info(profileId);
         
         // Apply optimistic updates
         if (profileInfo && profileInfo.profile && profileInfo.profile.votes) {
@@ -61,8 +77,8 @@
 
         return {
             profileInfo: profileInfo,
-            blogInfo: await anixApi.channel.getBlog(args),
-            friendsInfo: await anixApi.profile.getFriends({id: args, page: 0}).catch(() => null),
+            blogInfo: await anixApi.channel.getBlog(profileId).catch(() => null),
+            friendsInfo: await anixApi.profile.getFriends({id: profileId, page: 0}).catch(() => null),
         }
     }
 
@@ -73,13 +89,13 @@
         discordRPC.setActivity({
             type: 3,
             state: `Смотрит профиль ${data.profileInfo.profile.login}`,
-            details: "AniDesk",
+            details: "Anisu",
             largeImageKey: `anidesk-transparent`,
-            largeImageText: 'AniDesk - Anixart Client',
+            largeImageText: 'Anisu - Anixart Client',
             instance: true,
             buttons: [
                 { label: "Ссылка на профиль", url: `https://anixart.tv/profile/${data.profileInfo.profile.id}` },
-                { label: "Ссылка на клиент", url: "https://anidesk.ds1nc.ru/" },
+                { label: "GitHub проекта", url: "https://github.com/Ar3sSs-dev/re-AniDesk" },
             ],
         });
     }).catch(() => {});
@@ -100,52 +116,56 @@
     </div>
     {/if}
     <div class="profile" class:cover-margin={p.blogInfo?.channel?.cover} class:minify-margin={!p.blogInfo?.channel?.cover}>
-        <MainProfileInfo profile={p.profileInfo.profile} isMyProfile={p.profileInfo.is_my_profile} on:updateProfile={async () => profile = await getProfile()}/>
+        <MainProfileInfo profile={p.profileInfo.profile} isMyProfile={p.profileInfo.is_my_profile} hasCover={Boolean(p.blogInfo?.channel?.cover)} on:updateProfile={async () => profile = await getProfile()}/>
         {#if p.profileInfo.profile.is_counts_hidden || p.profileInfo.profile.is_stats_hidden || p.profileInfo.profile.is_social_hidden}
         <div class="profile-info-hidden">
             У пользователя установлены настройки приватности. Некоторая информация может быть для вас недоступна.
         </div>
         {/if}
-        {#if !p.profileInfo.profile.is_stats_hidden}    
-        <div class="profile-info-stats">
-            <div class="stats-title"><span class=stats-text>Статистика</span> <ViewAllButton onClickCallback={() => {
-                if (p.profileInfo.is_my_profile) updateViewportComponent(1, {typeBookmark: 0, sort: 1});
-                else showBookmarksModal = true;
-            }}/></div>
-            <BookmarkTypes --bookmark-radius="10px" --bookmark-height="28px" types={{
-                watching: p.profileInfo.profile.watching_count, 
-                plan: p.profileInfo.profile.plan_count, 
-                completed: p.profileInfo.profile.completed_count, 
-                hold_on: p.profileInfo.profile.hold_on_count, 
-                dropped: p.profileInfo.profile.dropped_count}} 
-                />
+        <div class="profile-stats-dynamics-row flex-row">
+            {#if !p.profileInfo.profile.is_stats_hidden}    
+            <div class="profile-info-stats">
+                <div class="stats-title"><span class=stats-text>Статистика</span> <ViewAllButton onClickCallback={() => {
+                    if (p.profileInfo.is_my_profile) updateViewportComponent(1, {typeBookmark: 0, sort: 1});
+                    else showBookmarksModal = true;
+                }}/></div>
+                <BookmarkTypes --bookmark-radius="10px" --bookmark-height="28px" types={{
+                    watching: p.profileInfo.profile.watching_count, 
+                    plan: p.profileInfo.profile.plan_count, 
+                    completed: p.profileInfo.profile.completed_count, 
+                    hold_on: p.profileInfo.profile.hold_on_count, 
+                    dropped: p.profileInfo.profile.dropped_count}} 
+                    />
 
-            <BookmarkStatsInfo item={p.profileInfo.profile} />
-            <div class="stats-watch">
-                <div>Просмотрено серий: <span>{p.profileInfo.profile.watched_episode_count}</span></div>
-                <div>Время просмотра: <span>~ {utils.returnFullStringTime(p.profileInfo.profile.watched_time)}</span></div> 
+                <BookmarkStatsInfo item={p.profileInfo.profile} />
+                <div class="stats-watch">
+                    <div>Просмотрено серий: <span>{p.profileInfo.profile.watched_episode_count}</span></div>
+                    <div>Время просмотра: <span>~ {utils.returnFullStringTime(p.profileInfo.profile.watched_time)}</span></div> 
+                </div>
             </div>
-        </div>
-        {/if}
-        <div class="container">
+            {/if}
+
             {#if p.profileInfo.profile.watch_dynamics.length > 0 && !p.profileInfo.profile.is_counts_hidden}
             <div class="profile-dynamic-watch">
-                Динамика просмотра
+                <div class="stats-title"><span class="stats-text">Динамика просмотра</span></div>
                 <WatchDynamic src={p.profileInfo.profile.watch_dynamics} />
             </div>
             {/if}
-            {#if p.profileInfo.is_my_profile && p.friendsInfo.content.length > 0 || p.profileInfo.profile.friend_status == 2 && p.friendsInfo.content.length > 0 || !p.profileInfo.profile.is_private && p.friendsInfo.content.length > 0 }
+        </div>
+
+        {#if (p.profileInfo.is_my_profile && p.friendsInfo?.content?.length > 0) || (p.profileInfo.profile.friend_status == 2 && p.friendsInfo?.content?.length > 0) || (!p.profileInfo.profile.is_private && p.friendsInfo?.content?.length > 0)}
+        <div class="container">
             <div class="profile-friends">
                 <div class="profile-friends-header">
-                    Друзья
+                    <span>Друзья</span>
                     {#if p.profileInfo.profile.friend_count > 5}
                         <ViewAllButton onClickCallback={() => showFriendsModal = true}/>
                     {/if}
                 </div>
                 <FriendList friendsInfo={p.friendsInfo} />
             </div>
-            {/if}
         </div>
+        {/if}
         {#if p.profileInfo.profile.votes.length > 0}
         <div class="container">
             <div class="release-rates">
@@ -181,9 +201,11 @@
         </div>
     {/if}
 {:catch error}
-    <div class="notify-center">
-        <span class="third-text">Ошибка при загрузке профиля</span>
-    </div>
+    <NetworkErrorPlaceholder
+        title="Ошибка при загрузке профиля"
+        message={error?.message || "Не удалось связаться с сервером. Проверьте подключение к интернету."}
+        onRetry={() => { profile = getProfile(); }}
+    />
 {/await}
 
 <style>
@@ -200,10 +222,6 @@
         display: flex;
         flex-direction: column;
         width: 100%;
-    }
-
-    .minify-margin {
-        margin-top: 30px;
     }
 
     .stats-title {
@@ -242,6 +260,7 @@
         width: 100%;
         height: max-content;
         position: relative;
+        padding-bottom: 50px;
     }
 
     .profile-cover {
@@ -262,19 +281,36 @@
     
     .profile {
         z-index: 1;
-        min-width: 930px;
+        width: 100%;
         max-width: 1200px;
+        min-width: 860px;
+        margin: 0 auto;
+        padding: 0 32px 48px 32px;
+        box-sizing: border-box;
     }
 
-    .cover-margin {
+    .profile.cover-margin {
         margin-top: 312px;
     }
 
+    .profile.minify-margin {
+        margin-top: 32px;
+    }
+
+    .profile-stats-dynamics-row {
+        display: flex;
+        flex-direction: row;
+        width: 100%;
+        gap: 32px;
+        margin-top: 24px;
+        align-items: flex-start;
+    }
+
     .profile-info-stats {
+        flex: 1.1;
         display: flex;
         flex-direction: column;
-        margin-top: 15px;
-        justify-content: center;
+        justify-content: flex-start;
     }
 
     .profile-info-stats span {
@@ -322,12 +358,12 @@
     }
 
     .profile-dynamic-watch {
+        flex: 0.9;
         display: flex;
         flex-direction: column;
         font-size: 24px;
         color: var(--main-text-color);
         font-weight: 500;
-        margin-top: 20px;
     }
 
     .profile-friends {
@@ -336,7 +372,24 @@
         font-size: 24px;
         color: var(--main-text-color);
         font-weight: 500;
-        margin-top: 20px;
-        margin-left: 20px;
+        margin-top: 24px;
+        width: 100%;
+    }
+    .notify-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        text-align: center;
+        width: 100%;
+        max-width: 480px;
+        margin: 40px auto;
+        box-sizing: border-box;
+    }
+
+    .third-text {
+        font-size: 16px;
+        color: var(--third-text-color, #777);
     }
 </style>

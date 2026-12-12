@@ -9,7 +9,16 @@
     }
 </script>
 
-<button class="slider-button" class:active={value} onclick={setSlider} disabled={disabled}></button>
+<button
+    class="slider-button"
+    class:active={value}
+    type="button"
+    role="switch"
+    aria-checked={value}
+    aria-label="Переключатель"
+    onclick={setSlider}
+    {disabled}
+></button>
 
 <style>
     .slider-button {
@@ -31,8 +40,9 @@
         background-color: var(--slider-button-dot-color);
         border-radius: 100%;
         top: 50%;
-        transform: translateY(-50%);
-        transition: left 0.2s cubic-bezier(0.65, 0, 0.35, 1);
+        transform: translateY(-50%) translateX(0);
+        transition: transform 0.2s cubic-bezier(0.65, 0, 0.35, 1);
+        will-change: transform;
     }
 
     .slider-button.active {
@@ -40,6 +50,6 @@
     }
 
     .slider-button.active::after {
-        left: 25px;
+        transform: translateY(-50%) translateX(20px);
     }
 </style>

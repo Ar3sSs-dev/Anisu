@@ -23,12 +23,12 @@
   --bad-reputation-color: #bb0b0b;
   --ban-color: #A12B2B;
   --rate-back-color: rgb(70, 68, 65);
-  --player-timeline-progress-color: #FF0000;
-  --player-timeline-loaded-color: #5A5A5A;
-  --player-middle-button: #1a191950;
-  --player-middle-button-select: #1a1919dc;
+  --player-timeline-progress-color: var(--accent-primary, #ff6b4a);
+  --player-timeline-loaded-color: rgba(255, 255, 255, 0.25);
+  --player-middle-button: rgba(26, 25, 25, 0.6);
+  --player-middle-button-select: rgba(26, 25, 25, 0.85);
   --slider-button-inactive-color: #3b3b3b;
-  --slider-button-active-color: #cc2e56;
+  --slider-button-active-color: var(--accent-primary, #ff6b4a);
   --slider-button-dot-color: #ffffff;
   --warning-color: #ddca1b;
   --info-color: #1b8fdd;
@@ -42,6 +42,16 @@
   --anime-full-row-description-size: 0.875em;
   --anime-full-row-description-weight: 500;
   --anime-full-row-description-line-height: 1.5em;
+}
+
+*, *::before, *::after {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  image-rendering: -webkit-optimize-contrast;
 }
 
 :focus {
@@ -131,6 +141,18 @@ body {
   flex-direction: column;
 }
 
+.align-center {
+  align-items: center;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
 .unselectable {
   user-select: none;
   -o-user-select: none;
@@ -152,25 +174,34 @@ body {
 
 /* Sidebar Hover Glow & Animations */
 .left-menu-button svg {
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease-in-out !important;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease, opacity 0.2s ease !important;
     will-change: transform, filter, opacity;
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
     transform: translateZ(0);
     opacity: 0.6;
 }
-.left-menu-button:hover svg, .left-menu-button.selected svg {
-    transform: scale(1.15) translateX(4px) !important;
-    filter: drop-shadow(0 0 8px currentColor) !important;
+.left-menu-button:hover svg {
+    transform: scale(1.08) !important;
+    filter: drop-shadow(0 0 6px currentColor) !important;
+    opacity: 0.95 !important;
+}
+.left-menu-button.selected svg {
+    transform: none !important;
+    filter: drop-shadow(0 0 6px var(--accent-glow, rgba(255, 107, 74, 0.45))) !important;
     opacity: 1 !important;
+}
+.left-menu-button.selected:hover svg {
+    transform: scale(1.08) !important;
+    filter: drop-shadow(0 0 8px var(--accent-glow, rgba(255, 107, 74, 0.6))) !important;
 }
 
 .left-menu-profile img {
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease !important;
 }
 .left-menu-profile:hover img {
-    transform: scale(1.15) translateX(4px) !important;
-    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3) !important;
+    transform: scale(1.06) !important;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.25) !important;
 }
 
 /* Sidebar Tooltips (via ::after) */
@@ -204,3 +235,18 @@ body {
     visibility: visible;
     transform: translateY(-50%) translateX(20px);
 }
+
+.left-menu:not(.settings-open) .left-menu-button::after,
+.left-menu:not(.settings-open) .left-menu-profile::after {
+    display: none !important;
+}
+
+/* Предотвращение наложения карточек и элементов при открытом выпадающем меню */
+.settings-card:has(.is-open),
+.settings-card.has-open-dropdown,
+.dropdowns-group:has(.is-open),
+.dropdowns-group.has-open-dropdown,
+.card.has-open-dropdown {
+    z-index: 1000 !important;
+    position: relative !important;
+}

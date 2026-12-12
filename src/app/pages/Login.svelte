@@ -13,6 +13,16 @@
     let waitLogin = false;
     let errorTimeout = null;
 
+    let loginValue = localStorage.getItem("saved_login") || "";
+    let rememberLogin = localStorage.getItem("remember_login") === "true";
+
+    function clearSavedLogin() {
+        loginValue = "";
+        localStorage.removeItem("saved_login");
+        localStorage.removeItem("remember_login");
+        rememberLogin = false;
+    }
+
     function setError(error) {
         lastError = error;
 
@@ -30,42 +40,63 @@
         const login = document.getElementById("login").value;
         const password = document.getElementById("password").value;
 
+        if (rememberLogin) {
+            localStorage.setItem("saved_login", login);
+            localStorage.setItem("remember_login", "true");
+        } else {
+            localStorage.removeItem("saved_login");
+            localStorage.removeItem("remember_login");
+        }
+
         if (login.toLowerCase() === "token") {
             user.set(JSON.stringify({ id: 1, token: password }));
             location.reload();
             return;
         }
 
-        const res = await anixApi.auth.signIn({
-            login: login,
-            password: password,
-        });
+        try {
+            const res = await anixApi.auth.signIn({
+                login: login,
+                password: password,
+            });
 
-        switch (res.code) {
-            case DefaultResult.Ok:
-                user.set(
-                    JSON.stringify({
-                        id: res.profile.id,
-                        token: res.profileToken.token,
-                    }),
-                );
-                location.reload();
-                analytics.trackEvent("new_login");
-                break;
-            case LoginResult.InvalidLogin:
-                setError("Неверный логин!");
-                break;
+            switch (res?.code) {
+                case DefaultResult.Ok:
+                    user.set(
+                        JSON.stringify({
+                            id: res.profile.id,
+                            token: res.profileToken.token,
+                        }),
+                    );
+                    location.reload();
+                    analytics.trackEvent("new_login");
+                    break;
+                case LoginResult.InvalidLogin:
+                    setError("Неверный логин!");
+                    break;
 
-            case LoginResult.InvalidPassword:
-                setError("Неверный пароль!");
-                break;
+                case LoginResult.InvalidPassword:
+                    setError("Неверный пароль!");
+                    break;
+
+                default:
+                    setError(
+                        "Авторизация временно недоступна из-за ограничений API Anixart. Просмотр каталога доступен в гостевом режиме.",
+                    );
+                    break;
+            }
+        } catch (err) {
+            console.error("Login failed:", err);
+            setError(
+                "Авторизация временно недоступна из-за ограничений API Anixart. Просмотр каталога доступен в гостевом режиме.",
+            );
+        } finally {
+            waitLogin = false;
         }
-
-        waitLogin = false;
     }
 </script>
 
-<MetaInfo subTitle="Вход" />
+<MetaInfo subTitle="Вход в аккаунт" />
 
 <div class="login-page">
     {#if lastError}
@@ -78,14 +109,27 @@
         </div>
     {/if}
     <div class="login-form">
-        <div class="login-form-title">С возвращением</div>
+        <div class="login-form-title">Вход в аккаунт</div>
         <div class="login-form-input">
-            <div class="login-form-input-label">Логин</div>
-            <input type="text" id="login" />
+            <div class="login-form-input-label flex-row justify-between align-center">
+                <span>Логин</span>
+                {#if loginValue}
+                    <button type="button" class="clear-login-btn" onclick={clearSavedLogin} title="Очистить сохранённый логин">
+                        Очистить ✕
+                    </button>
+                {/if}
+            </div>
+            <input type="text" id="login" bind:value={loginValue} />
         </div>
         <div class="login-form-input">
             <div class="login-form-input-label">Пароль</div>
             <input type="password" id="password" />
+        </div>
+        <div class="login-remember flex-row align-center">
+            <label class="remember-checkbox-label flex-row align-center">
+                <input type="checkbox" bind:checked={rememberLogin} />
+                <span>Запомнить логин</span>
+            </label>
         </div>
         <div class="login-form-button">
             <BaseMainButton
@@ -97,6 +141,12 @@
                 onClickCallback={async () => await login()}
                 >Войти</BaseMainButton
             >
+        </div>
+        <div class="login-register-link flex-row align-center justify-center">
+            <span>Ещё нет аккаунта?</span>
+            <button type="button" class="register-btn" onclick={() => winApi.openLink('https://anixart.tv/')}>
+                Зарегистрируйтесь
+            </button>
         </div>
     </div>
 </div>
@@ -168,5 +218,66 @@
     .login-form-button {
         margin: 10px 0;
         width: 100%;
+    }
+
+    .clear-login-btn {
+        background: none;
+        border: none;
+        color: var(--secondary-text-color);
+        font-size: 12px;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 4px;
+        transition: color 0.15s, background-color 0.15s;
+    }
+
+    .clear-login-btn:hover {
+        color: var(--danger-color, #ff4d4f);
+        background-color: rgba(255, 77, 79, 0.1);
+    }
+
+    .login-remember {
+        width: 100%;
+        margin-top: 4px;
+        margin-bottom: 12px;
+    }
+
+    .remember-checkbox-label {
+        font-size: 14px;
+        color: var(--secondary-text-color);
+        cursor: pointer;
+        user-select: none;
+        gap: 8px;
+    }
+
+    .remember-checkbox-label input[type="checkbox"] {
+        accent-color: var(--accent-primary, #ff6b4a);
+        cursor: pointer;
+        width: 16px;
+        height: 16px;
+    }
+
+    .login-register-link {
+        margin-top: 16px;
+        font-size: 14px;
+        color: var(--secondary-text-color);
+        gap: 6px;
+    }
+
+    .register-btn {
+        background: none;
+        border: none;
+        color: var(--accent-primary, #ff6b4a);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        transition: opacity 0.15s;
+    }
+
+    .register-btn:hover {
+        opacity: 0.8;
     }
 </style>

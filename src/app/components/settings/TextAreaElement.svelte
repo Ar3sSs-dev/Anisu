@@ -17,10 +17,13 @@
 
 <style>
     .text-element {
-        width: max-content;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
         justify-content: space-between;
         margin: 10px auto;
         width: 80%;
+        max-width: 760px;
         position: relative;
         transition: opacity 0.1s ease-in-out;
     }

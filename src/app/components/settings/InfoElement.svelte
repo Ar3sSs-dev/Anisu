@@ -13,10 +13,11 @@
 
 <style>
     .info-element {
-        width: max-content;
+        display: flex;
         justify-content: space-between;
         margin: 20px auto;
         width: 80%;
+        max-width: 760px;
         border-radius: 5px;
     }
 

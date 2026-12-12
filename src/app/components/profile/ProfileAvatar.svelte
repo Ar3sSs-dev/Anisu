@@ -18,13 +18,16 @@
 
 <style>
     .profile-avatar img {
-        border-radius: 100%;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
         object-fit: cover;
+        display: block;
     }
 
     .avatar-online {
         outline: var(--outline-width) solid var(--good-reputation-color);
-        border-radius: 100%;
+        border-radius: 50%;
     }
 
     .profile-avatar {
@@ -32,17 +35,20 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: calc(var(--width) + 2px);
-        height: calc(var(--height) + 1px);
+        width: var(--width);
+        height: var(--height);
         max-width: var(--width);
         max-height: var(--height);
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
     }
 
     .avatar-skeleton {
-        width: calc(var(--width) + 2px);
-        height: calc(var(--height) + 2px);
+        width: 100%;
+        height: 100%;
         position: absolute;
-        border-radius: 100%;
+        border-radius: 50%;
         background-color: var(--skeleton-background-color);
         animation: skeletonAnimation 3s ease-in-out 100ms infinite forwards;
     }

@@ -3,55 +3,63 @@
     import Icon from "../components/elements/Icon.svelte";
     import CloseIcon from "../icons/close.svg";
     import DeleteIcon from "../icons/delete.svg";
-    import { fade } from "svelte/transition";
     import { notificationCount } from "../components/stores/notificationCount";
     import { notificationsList } from "../components/stores/notificationsList";
+    import { drawerTransition } from "../components/gui/drawerTransition";
+    import utils from "../utils";
 
     let notificationsContainer = null;
-    let showed = false;
+    export let showed = true;
+    export let closeModal = null;
     const dispatchEvent = createEventDispatcher();
 
-    function handleClickOutside(e) {
-        if (!showed) return (showed = true);
+    function close() {
+        if (closeModal) closeModal();
+        dispatchEvent("closeModal");
+    }
 
-        if (
-            showed &&
-            notificationsContainer &&
-            !notificationsContainer.contains(e.target)
-        ) {
-            dispatchEvent("closeModal");
-        }
+    function handleClickOutside(e) {
+        if (!notificationsContainer) return;
+        // Клик внутри самой панели уведомлений — не закрываем
+        if (notificationsContainer.contains(e.target)) return;
+        // Клик по кнопке колокольчика — пусть управляет собственный toggle
+        const notifBtn = e.target.closest && e.target.closest(".profile-notif-btn");
+        if (notifBtn) return;
+
+        close();
     }
 
     function getNotificationImage(notification) {
         switch (notification.type) {
             case "myCollection":
-                return notification.collection_comment.profile.avatar;
+                return notification.collection_comment?.profile?.avatar || "./assets/icons/defaultAvatar.svg";
             case "relatedRelease":
-                return notification.release.image;
+                return notification.release?.image || "";
             case "friend":
-                return notification.by_profile.avatar;
+                return notification.by_profile?.avatar || "./assets/icons/defaultAvatar.svg";
             case "episode":
-                return notification.release.image;
+                return notification.release?.image || "";
+            default:
+                return "./assets/icons/defaultAvatar.svg";
         }
     }
 
     function getNotificationText(notification) {
         switch (notification.type) {
             case "myCollection":
-                return `Новый комментарий в вашей коллекции <b>"${notification.collection_comment.collection.title}"</b> от пользователя <b>${notification.collection_comment.profile.login}</b>: ${notification.collection_comment.message}`;
+                return `Новый комментарий в коллекции <b>"${notification.collection_comment?.collection?.title || ''}"</b> от <b>${notification.collection_comment?.profile?.login || ''}</b>: ${notification.collection_comment?.message || ''}`;
             case "relatedRelease":
-                return `Появился новый связанный релиз <b>"${notification.release.title_ru}"</b>`;
+                return `Появился новый связанный релиз <b>"${notification.release?.title_ru || ''}"</b>`;
             case "friend":
-                return `Новый запрос в друзья от <b>"${notification.by_profile.login}"</b>`;
+                return `Новый запрос в друзья от <b>"${notification.by_profile?.login || ''}"</b>`;
             case "episode":
-                return `Вышла новая <b>${notification.episode.position} серия</b> для релиза <b>"${notification.release.title_ru}"</b>`;
+                return `Вышла новая <b>${notification.episode?.position} серия</b> для релиза <b>"${notification.release?.title_ru || ''}"</b>`;
+            default:
+                return notification.message || "Новое уведомление";
         }
     }
 
     function notificationClick(e, notification) {
-        console.log("Клик по карточке:", notification, "Текущий список:", $notificationsList);
-        
         const targetId = notification._localId || notification.timestamp;
         
         $notificationsList = $notificationsList.filter(n => {
@@ -64,198 +72,313 @@
 
         switch (notification.type) {
             case "myCollection":
-                updateViewportComponent(12, {
-                    id: notification.collection_comment.collection.id,
-                });
+                if (window.updateViewportComponent && notification.collection_comment?.collection?.id) {
+                    window.updateViewportComponent(12, {
+                        id: notification.collection_comment.collection.id,
+                    });
+                }
                 break;
             case "relatedRelease":
-                updateViewportComponent(8, { id: notification.release.id });
+                if (window.updateViewportComponent && notification.release?.id) {
+                    window.updateViewportComponent(8, { id: notification.release.id });
+                }
                 break;
             case "friend":
-                updateViewportComponent(9, notification.by_profile.id);
+                if (window.updateViewportComponent && notification.by_profile?.id) {
+                    window.updateViewportComponent(9, notification.by_profile.id);
+                }
                 break;
             case "episode":
-                updateViewportComponent(8, { id: notification.release.id });
+                if (window.updateViewportComponent && notification.release?.id) {
+                    window.updateViewportComponent(8, { id: notification.release.id });
+                }
                 break;
         }
 
-        dispatchEvent("closeModal");
+        close();
+    }
+
+    function clearAll() {
+        $notificationsList = [];
+        notificationCount.set(0);
+        window.notificationsApi.save([]);
+        if (window.anixApi?.notification?.removeAllNotifications) {
+            window.anixApi.notification.removeAllNotifications().catch(console.error);
+        }
     }
 
     onMount(() => {
-        document.addEventListener("click", handleClickOutside);
-    });
+        const timer = setTimeout(() => {
+            document.addEventListener("click", handleClickOutside);
+        }, 50);
 
-    onDestroy(() => {
-        document.removeEventListener("click", handleClickOutside);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener("click", handleClickOutside);
+        };
     });
 </script>
 
 <div
-    class="container notifications-modal flex-column"
+    class="notifications-panel-inner flex-column"
     bind:this={notificationsContainer}
-    in:fade={{ duration: 100 }}
-    out:fade={{ duration: 100 }}
+    aria-label="Панель уведомлений"
 >
-    <div class="notifications-modal-titlebar">
-        <span class="notifications-title">Уведомления</span>
-        <div class="modal-buttons flex-row">
+    <div class="notifications-panel-header flex-row align-center justify-between">
+        <div class="notifications-title-box flex-row align-center">
+            <span class="notifications-title">Уведомления</span>
+            {#if $notificationCount > 0}
+                <span class="notifications-badge">{$notificationCount > 99 ? '99+' : $notificationCount}</span>
+            {/if}
+        </div>
+        <div class="header-actions flex-row align-center">
+            {#if $notificationsList && $notificationsList.length > 0}
+                <button
+                    class="notif-action-btn"
+                    title="Очистить все"
+                    onclick={clearAll}
+                    aria-label="Очистить все уведомления"
+                >
+                    <Icon
+                        src={DeleteIcon}
+                        size={{ width: 14, height: 14 }}
+                        varColor="--text-secondary"
+                    />
+                </button>
+            {/if}
             <button
-                onclick={() => {
-                    console.log('Клик по корзине сработал!', $notificationsList);
-                    $notificationsList = [];
-                    notificationCount.set(0);
-                    window.notificationsApi.save([]);
-                    anixApi.notification.removeAllNotifications();
-                }}
+                class="notif-action-btn"
+                title="Закрыть (Esc)"
+                onclick={close}
+                aria-label="Закрыть уведомления"
             >
                 <Icon
-                    src={DeleteIcon}
-                    size={{ width: 15, height: 15 }}
-                    varColor="--main-text-color"
-                />
-            </button>
-            <button onclick={() => dispatchEvent("closeModal")}>
-                <Icon
                     src={CloseIcon}
-                    size={{ width: 15, height: 15 }}
-                    varColor="--main-text-color"
+                    size={{ width: 13, height: 13 }}
+                    varColor="--text-secondary"
                 />
             </button>
         </div>
     </div>
-    {#if !$notificationsList || $notificationsList.length === 0}
-        <div class="notify-center">
-            <span class="third-text">Нет уведомлений</span>
-        </div>
-    {:else}
-        {#each $notificationsList
-            .filter((x) => utils.avaliableNotifications.includes(x.type))
-            .sort((a, b) => b.timestamp - a.timestamp) as notification}
-            <button
-                class="notification flex-row"
-                onclick={(e) => notificationClick(e, notification)}
-            >
-                <img
-                    src={getNotificationImage(notification)}
-                    alt="cover"
-                    class="notification-icon"
-                />
-                <div class="flex-column notification-content">
-                    <span class="notification-text"
-                        >{@html getNotificationText(notification)}</span
-                    >
-                    <span class="notification-date"
-                        >{utils.returnTimeString(
-                            notification.timestamp * 1000,
-                        )}</span
-                    >
-                </div>
-            </button>
-        {/each}
-    {/if}
+
+    <div class="notifications-list flex-column">
+        {#if !$notificationsList || $notificationsList.length === 0}
+            <div class="notifications-empty flex-column align-center justify-center">
+                <span class="empty-icon">🔔</span>
+                <span class="empty-text">Нет новых уведомлений</span>
+            </div>
+        {:else}
+            {#each $notificationsList as notification (notification.id || Math.random())}
+                <button
+                    class="notification-item flex-row"
+                    onclick={() => handleNotificationClick(notification)}
+                >
+                    <div class="notification-avatar-box">
+                        <img
+                            class="notification-avatar"
+                            src={getNotificationImage(notification)}
+                            alt="avatar"
+                            onerror={(e) => e.target.src = "./assets/icons/defaultAvatar.svg"}
+                        />
+                    </div>
+                    <div class="notification-body flex-column">
+                        <div class="notification-text">
+                            {@html getNotificationText(notification)}
+                        </div>
+                        <span class="notification-time"
+                            >{utils.returnTimeString(
+                                notification.timestamp * 1000,
+                            )}</span
+                        >
+                    </div>
+                </button>
+            {/each}
+        {/if}
+    </div>
 </div>
 
 <style>
-    .notifications-modal {
-        width: 800px;
-        max-height: 600px;
-        min-height: 400px;
+    .notifications-panel-inner {
+        width: 320px;
+        min-width: 320px;
+        max-width: 320px;
+        height: 100%;
         position: absolute;
-        bottom: 10px;
-        left: 90px;
-        background-color: var(--alt-background-color);
-        border-radius: 15px;
-        overflow-y: auto;
-        overflow-x: hidden;
-        gap: 10px;
-        padding-bottom: 10px;
-        box-shadow: 10px 9px 22px 1px rgba(0, 0, 0, 0.2);
-    }
-
-    .notify-center {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translateX(-50%) translateY(-50%);
+        right: 0;
+        top: 0;
+        bottom: 0;
         display: flex;
-        align-items: center;
-        justify-content: center;
+        flex-direction: column;
+        overflow: hidden;
+        background-color: rgba(26, 25, 25, 0.82);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-left: none;
+        border-top-right-radius: 16px;
+        border-bottom-right-radius: 16px;
+        box-shadow: 12px 8px 32px rgba(0, 0, 0, 0.35);
+        box-sizing: border-box;
+        z-index: 50;
     }
 
-    .third-text {
-        font-weight: 500;
-        font-size: 20px;
-    }
-
-    .notification-content {
-        width: 100%;
-    }
-
-    .notification-date {
-        font-size: 12px;
-        color: var(--secondary-text-color);
-        margin-top: 5px;
-        text-align: left;
-        width: fit-content;
-    }
-
-    .modal-buttons button {
-        width: 25px;
-        height: 25px;
-        border-radius: 100%;
-        background-color: var(--alt-gray-background-color);
+    .notifications-panel-header {
+        padding: 16px 14px 12px 14px;
         display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .modal-buttons button:hover {
-        background-color: var(--select-button-color);
-    }
-
-    .modal-buttons {
-        gap: 10px;
-    }
-
-    .notification {
-        margin: 0px 20px;
-        padding: 10px;
-        gap: 10px;
-        background-color: var(--alt-gray-background-color);
-        border-radius: 15px;
-        z-index: 0;
-    }
-
-    .notifications-modal-titlebar {
-        padding: 15px 20px;
-        display: flex;
+        flex-direction: row;
         align-items: center;
         justify-content: space-between;
-        position: sticky;
-        top: 0;
-        background-color: var(--alt-background-color);
-        z-index: 1;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        background: rgba(26, 25, 25, 0.5);
+        flex-shrink: 0;
+        box-sizing: border-box;
+    }
+
+    .notifications-title-box {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
     }
 
     .notifications-title {
-        font-size: 20px;
-        font-weight: bold;
-        color: var(--main-text-color);
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary, #ffffff);
+        letter-spacing: 0.02em;
     }
 
-    .notification-text {
-        font-size: 14px;
-        color: var(--main-text-color);
-        line-height: 20px;
-        margin-top: 5px;
+    .notifications-badge {
+        font-size: 10px;
+        font-weight: 700;
+        color: #ffffff;
+        background: var(--accent-primary, #ff6b4a);
+        padding: 1px 6px;
+        border-radius: 10px;
+        line-height: 14px;
+        box-shadow: 0 0 6px var(--accent-glow, rgba(255, 107, 74, 0.45));
+    }
+
+    .header-actions {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .notif-action-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+        outline: none;
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .notif-action-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .notif-action-btn:active {
+        transform: scale(0.92);
+    }
+
+    .notifications-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        flex: 1;
+        box-sizing: border-box;
+    }
+
+    .notify-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 220px;
+        gap: 8px;
+        color: var(--text-secondary, #777777);
+    }
+
+    .empty-icon {
+        font-size: 32px;
+        opacity: 0.35;
+    }
+
+    .empty-text {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-secondary, #888888);
+    }
+
+    .notification-card {
+        width: 100%;
+        margin: 0;
+        padding: 10px 12px;
+        gap: 10px;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        cursor: pointer;
+        outline: none;
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+        box-sizing: border-box;
         text-align: left;
     }
 
+    .notification-card:hover {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .notification-card:active {
+        transform: scale(0.98);
+    }
+
     .notification-icon {
-        width: 50px;
-        height: 50px;
-        border-radius: 100%;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        border-radius: 10px;
         object-fit: cover;
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .notification-content {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .notification-text {
+        font-size: 12.5px;
+        color: var(--text-primary, #ffffff);
+        line-height: 1.38;
+        text-align: left;
+        word-break: break-word;
+    }
+
+    .notification-date {
+        font-size: 11px;
+        color: var(--text-secondary, #888888);
+        margin-top: 5px;
+        text-align: left;
     }
 </style>

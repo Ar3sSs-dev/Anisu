@@ -1,12 +1,14 @@
 <script>
     export let profile;
     export let isMyProfile;
+    export let hasCover = false;
 
     import SocialInfo from "./SocialInfo.svelte";
     import Reputation from "./Reputation.svelte";
     import { Lottie } from "lottie-svelte";
     import BaseAltButton from "../buttons/BaseAltButton.svelte";
     import ProfileAvatar from "./ProfileAvatar.svelte";
+    import { userAvatarStore } from "../../stores.js";
 
     import { createEventDispatcher } from "svelte";
     const dispatch = createEventDispatcher();
@@ -30,7 +32,7 @@
                     width: 175,
                     height: 175,
                 }}
-                src={profile.avatar}
+                src={isMyProfile ? ($userAvatarStore || profile.avatar) : profile.avatar}
                 alt={profile.login}
             />
         </div>
@@ -48,34 +50,36 @@
             </div>
         {/if}
     </div>
-    <div class="profile-info-main flex-column">
+    <div class="profile-info-main flex-column" class:no-cover={!hasCover}>
         <div class="profile-info-name flex-row">
-            {profile.login}
-            {#if profile.badge}
-                {#if profile.badge.image_url.endsWith(".json")}
-                    <div class="lottie-badge">
-                        <Lottie
-                            path={profile.badge.image_url}
-                            container={document.querySelector(".lottie-badge")}
-                            autoplay={true}
-                            renderer="svg"
+            <span class="profile-login-text">{profile.login}</span>
+            <div class="profile-badges-group flex-row align-center">
+                {#if profile.badge}
+                    {#if profile.badge.image_url.endsWith(".json")}
+                        <div class="lottie-badge">
+                            <Lottie
+                                path={profile.badge.image_url}
+                                container={document.querySelector(".lottie-badge")}
+                                autoplay={true}
+                                renderer="svg"
+                            />
+                        </div>
+                    {:else}
+                        <img
+                            height="38"
+                            width="38"
+                            src={profile.badge.image_url}
+                            alt={profile.badge.name}
                         />
-                    </div>
-                {:else}
-                    <img
-                        height="38"
-                        width="38"
-                        src={profile.badge.image_url}
-                        alt={profile.badge.name}
-                    />
+                    {/if}
                 {/if}
-            {/if}
-            {#if profile.is_verified}
-                <div class="verified">                    
-                    <img height="38" width="38" src="./assets/icons/verified.svg" alt="verified" />
-                </div>
-            {/if}
-            <Reputation score={profile.rating_score} />
+                {#if profile.is_verified}
+                    <div class="verified">                    
+                        <img height="38" width="38" src="./assets/icons/verified.svg" alt="verified" />
+                    </div>
+                {/if}
+                <Reputation score={profile.rating_score} />
+            </div>
             <div
                 class="profile-info-online flex-row"
                 class:online={profile.is_online}
@@ -190,9 +194,13 @@
     }
 
     .profile-info-main {
-        margin-left: 10px;
+        margin-left: 20px;
         margin-top: 95px;
         width: 100%;
+    }
+
+    .profile-info-main.no-cover {
+        margin-top: 12px;
     }
 
     .profile-info-name {
@@ -203,8 +211,16 @@
         width: 100%;
     }
 
+    .profile-badges-group {
+        margin-left: 16px;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
     .profile-info-name img {
-        margin-left: 10px;
+        margin-left: 0;
     }
 
     .lottie-badge {
@@ -213,10 +229,13 @@
     }
 
     .p-image {
-        border-radius: 100%;
+        border-radius: 50%;
         outline-color: var(--background-color);
         outline-style: solid;
         outline-width: 6px;
-        object-fit: cover;
+        overflow: hidden;
+        width: 175px;
+        height: 175px;
+        flex-shrink: 0;
     }
 </style>

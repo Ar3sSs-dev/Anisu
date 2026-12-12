@@ -8,7 +8,11 @@
     import BaseAltButton from "../components/buttons/BaseAltButton.svelte";
     import AuthPlaceholder from "./AuthPlaceholder.svelte";
     import MetaInfo from "../components/gui/MetaInfo.svelte";
+    import NetworkErrorPlaceholder from "../components/gui/NetworkErrorPlaceholder.svelte";
+    import BaseModal from "../components/modal/BaseModal.svelte";
+    import AddFriendModal from "../components/profile/AddFriendModal.svelte";
 
+    let showAddFriendModal = false;
     let uid;
     let page = 0;
     let allData = [];
@@ -182,13 +186,42 @@
 
 {#if anixApi.client.token}
     <div class="friends-page flex-column">
+        {#await firstData then fData}
+            <div class="friends-header-bar flex-row justify-between align-center">
+                <h2 class="friends-main-heading">Друзья</h2>
+                {#if (fData.requests?.in?.content?.length || 0) > 0 || (fData.requests?.out?.content?.length || 0) > 0 || (fData.friends?.content?.length || 0) > 0}
+                    <button class="add-friend-top-btn flex-row align-center" onclick={() => (showAddFriendModal = true)}>
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Добавить друга</span>
+                    </button>
+                {/if}
+            </div>
+        {/await}
         {#await firstData}
             <Preloader />
         {:then fData}
             {#if fData.requests.in.content.length === 0 && fData.requests.out.content.length === 0 && fData.friends.content.length === 0}
-                <div class="empty-friends flex-column">
-                    <img src="./assets/images/empty_friends.png" alt="Нет друзей" class="empty-friends-img" />
-                    <span class="empty-text">Ой-ой! Кажется, список друзей пока пуст...</span>
+                <div class="empty-friends flex-column align-center">
+                    <div class="empty-friends-icon-box flex-column align-center justify-center">
+                        <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                    </div>
+                    <span class="empty-title">Список друзей пока пуст</span>
+                    <span class="empty-subtext">Находите других пользователей Anixart, делитесь коллекциями и оценками</span>
+                    <button class="empty-add-action-btn flex-row align-center" onclick={() => (showAddFriendModal = true)}>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Найти и добавить друзей</span>
+                    </button>
                 </div>
             {:else}
                 {#if fData.requests.in.content.length > 0}
@@ -233,16 +266,123 @@
                 {/each}
             </div>
             {/if}
+        {:catch error}
+            <NetworkErrorPlaceholder
+                title="Ошибка загрузки друзей"
+                message={error?.message || "Не удалось загрузить список друзей. Проверьте подключение к сети."}
+                onRetry={() => { firstData = getFirstData(); allData = []; }}
+            />
         {/await}
     </div>
+
+    <BaseModal
+        modalComponent={AddFriendModal}
+        showed={showAddFriendModal}
+        modalSize={{ width: "460px", height: "auto" }}
+        on:closeModal={() => {
+            showAddFriendModal = false;
+            firstData = getFirstData();
+        }}
+    />
 {:else}
     <AuthPlaceholder />
 {/if}
 
 <style lang="scss">
     .friends-page {
-        height: 100%;
-        margin: 40px 60px;
+        box-sizing: border-box;
+        padding: 24px 60px 32px 60px;
+        min-height: 100%;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .friends-header-bar {
+        margin-bottom: 20px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        flex-shrink: 0;
+    }
+
+    .friends-main-heading {
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--main-text-color);
+        margin: 0;
+    }
+
+    .add-friend-top-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: var(--main-text-color);
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        gap: 6px;
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: var(--main-text-color);
+            color: var(--background-color);
+            border-color: var(--main-text-color);
+        }
+    }
+
+    .empty-friends {
+        flex: 1;
+        min-height: 380px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px 0;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .empty-friends-icon-box {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: var(--secondary-text-color);
+        margin-bottom: 8px;
+    }
+
+    .empty-title {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--main-text-color);
+    }
+
+    .empty-subtext {
+        font-size: 14px;
+        color: var(--secondary-text-color);
+        max-width: 380px;
+        line-height: 1.45;
+    }
+
+    .empty-add-action-btn {
+        margin-top: 8px;
+        background: var(--main-text-color);
+        color: var(--background-color);
+        border: none;
+        border-radius: 8px;
+        padding: 10px 20px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        gap: 8px;
+        transition: transform 0.15s ease, opacity 0.15s ease;
+
+        &:hover {
+            transform: scale(1.03);
+            opacity: 0.95;
+        }
     }
 
     .friend-info {

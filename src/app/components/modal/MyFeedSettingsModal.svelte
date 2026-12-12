@@ -158,7 +158,7 @@
             />
         </div>
 
-        <Separator width="90%" />
+        <Separator width="88%" />
 
         <!-- Года и Эпизоды -->
         <div class="flex-row double-fields-container justify-between">
@@ -179,7 +179,7 @@
             </div>
         </div>
 
-        <Separator width="90%" />
+        <Separator width="88%" />
 
         <!-- Студия -->
         <div class="fields-group flex-column studio-input-group">
@@ -187,7 +187,7 @@
             <input type="text" placeholder="Введите название студии" class="filter-input-full" bind:value={filterState.studio} />
         </div>
 
-        <Separator width="90%" />
+        <Separator width="88%" />
 
         <!-- Жанры -->
         <div class="flex-column genres-section">
@@ -206,7 +206,7 @@
             </div>
         </div>
 
-        <Separator width="90%" />
+        <Separator width="88%" />
 
         <!-- Исключить закладки -->
         <div class="flex-column exclusions-section">
@@ -235,75 +235,87 @@
 
 <style>
     .filter-modal-content {
-        height: 75% !important;
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto !important;
         overflow-y: auto;
-        padding-top: 10px;
+        padding: 16px 32px 24px 32px;
+        box-sizing: border-box;
     }
 
     .filter-group {
-        width: 100%;
-        margin-bottom: -5px;
+        width: 88%;
+        margin: 0 auto 16px auto;
+        position: relative;
     }
 
     .section-title {
-        font-size: 16px;
-        font-weight: bold;
-        color: var(--main-text-color);
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--main-text-color, #e0deda);
         margin-bottom: 8px;
+        letter-spacing: -0.01em;
     }
 
     .double-fields-container {
-        width: 80%;
-        margin: 15px auto;
-        gap: 40px;
+        width: 88%;
+        margin: 18px auto;
+        gap: 24px;
     }
 
     .fields-group {
-        width: 48%;
+        flex: 1;
+        min-width: 0;
     }
 
     .gap-10 {
         gap: 10px;
+        width: 100%;
     }
 
     .filter-input {
+        flex: 1;
+        min-width: 0;
         width: 100%;
         height: 38px;
         border-radius: 10px;
-        background-color: var(--alt-background-color);
-        border: 1px solid var(--rate-back-color);
-        color: var(--main-text-color);
+        background-color: #1e1e1e;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--main-text-color, #e0deda);
         padding: 0 12px;
-        font-size: 14px;
+        font-size: 13.5px;
         outline: none;
-        transition: border-color 0.2s;
+        box-sizing: border-box;
+        transition: border-color 0.18s ease, background-color 0.18s ease;
     }
 
     .filter-input:focus, .filter-input-full:focus {
-        border-color: var(--main-text-color);
+        border-color: var(--accent-primary, #ff6b4a);
+        background-color: #242323;
     }
 
     .studio-input-group {
-        width: 80%;
-        margin: 15px auto;
+        width: 88%;
+        margin: 18px auto;
     }
 
     .filter-input-full {
         width: 100%;
         height: 38px;
         border-radius: 10px;
-        background-color: var(--alt-background-color);
-        border: 1px solid var(--rate-back-color);
-        color: var(--main-text-color);
-        padding: 0 12px;
-        font-size: 14px;
+        background-color: #1e1e1e;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--main-text-color, #e0deda);
+        padding: 0 14px;
+        font-size: 13.5px;
         outline: none;
-        transition: border-color 0.2s;
+        box-sizing: border-box;
+        transition: border-color 0.18s ease, background-color 0.18s ease;
     }
 
     .genres-section, .exclusions-section {
-        width: 80%;
-        margin: 15px auto;
+        width: 88%;
+        margin: 18px auto;
     }
 
     .genres-grid {
@@ -316,9 +328,9 @@
     .genre-tag {
         padding: 6px 14px;
         border-radius: 20px;
-        background-color: var(--alt-background-color);
-        border: 1px solid var(--rate-back-color);
-        color: var(--secondary-text-color);
+        background-color: #1e1e1e;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--secondary-text-color, #8a8580);
         font-size: 13px;
         font-weight: 500;
         cursor: pointer;
@@ -326,22 +338,24 @@
     }
 
     .genre-tag:hover {
-        background-color: var(--select-button-color);
-        color: var(--main-text-color);
+        background-color: #262525;
+        border-color: rgba(255, 255, 255, 0.2);
+        color: var(--main-text-color, #e0deda);
     }
 
     .genre-tag.active {
-        background-color: var(--main-text-color);
-        border-color: var(--main-text-color);
-        color: var(--background-color);
+        background-color: var(--accent-primary, #ff6b4a);
+        border-color: var(--accent-primary, #ff6b4a);
+        color: #ffffff;
         font-weight: bold;
     }
 
     .filter-modal-footer {
-        padding: 15px 40px;
-        border-top: 1px solid var(--rate-back-color);
-        background-color: var(--background-color);
+        flex-shrink: 0;
+        padding: 14px 36px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: var(--background-color, #161619);
         box-sizing: border-box;
-        height: 65px;
+        height: 64px;
     }
 </style>

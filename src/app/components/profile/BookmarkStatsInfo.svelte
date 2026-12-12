@@ -40,20 +40,24 @@
 
 <style>
     .stats-info {
-        gap: 15px;
         margin-top: 15px;
+        width: 100%;
+        max-width: 387px;
+        box-sizing: border-box;
     }
 
     .stats-flex {
         display: flex;
         flex-direction: row;
         flex-wrap: wrap;
+        gap: 15px;
     }
 
     .stats-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 5px 15px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 12px;
         width: 100%;
+        box-sizing: border-box;
     }
 </style>

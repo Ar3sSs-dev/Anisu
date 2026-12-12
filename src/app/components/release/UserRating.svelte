@@ -14,19 +14,17 @@
     let showDropdown = $state(false);
 
     let ratingTypes = [
-        { type: 0, color: "--main-text-color", text: "Убрать оценку" },
-        { type: 5, color: "--hold-on-color", text: "⭐⭐⭐⭐⭐" },
-        { type: 4, color: "--hold-on-color", text: "⭐⭐⭐⭐" },
-        { type: 3, color: "--hold-on-color", text: "⭐⭐⭐" },
-        { type: 2, color: "--hold-on-color", text: "⭐⭐" },
-        { type: 1, color: "--hold-on-color", text: "⭐" },
+        { type: 5, text: "5" },
+        { type: 4, text: "4" },
+        { type: 3, text: "3" },
+        { type: 2, text: "2" },
+        { type: 1, text: "1" },
+        { type: 0, text: "Убрать оценку" },
     ];
-
-    let rStyle = $derived(ratingTypes.find(r => r.type === currentRating) || ratingTypes[0]);
 
     async function rateTitle(vote) {
         const api = get(anixApi);
-        if (!api) { console.error('[AniDesk] API not ready'); return; }
+        if (!api) { console.error('[Anisu] API not ready'); return; }
         
         const userTokenStr = localStorage.getItem("user_token");
         const utoken = userTokenStr ? JSON.parse(userTokenStr) : null;
@@ -39,14 +37,12 @@
         showDropdown = false;
         
         try {
-            // Если оценка уже была, сначала удаляем ее
             if (currentRating !== 0) {
                 const removeRes = await api.release.removeVote(release.id);
                 if (removeRes && removeRes.code !== 0 && removeRes.code !== 3) {
-                    console.error('[AniDesk] Failed to remove previous vote:', removeRes);
+                    console.error('[Anisu] Failed to remove previous vote:', removeRes);
                     return;
                 }
-                // Пауза 300мс во избежание состояния гонки на сервере Аниксарта
                 await new Promise(resolve => setTimeout(resolve, 300));
             }
 
@@ -55,7 +51,7 @@
             if (res && res.code === 0) {
                 optimisticVotes.update(v => ({...v, [release.id]: { vote, releaseData: release }}));
             } else {
-                console.error('[AniDesk] Failed to add vote:', res);
+                console.error('[Anisu] Failed to add vote:', res);
             }
         } catch (error) {
             console.error(error);
@@ -64,7 +60,7 @@
 
     async function removeRating() {
         const api = get(anixApi);
-        if (!api) { console.error('[AniDesk] API not ready'); return; }
+        if (!api) { console.error('[Anisu] API not ready'); return; }
         
         const userTokenStr = localStorage.getItem("user_token");
         const utoken = userTokenStr ? JSON.parse(userTokenStr) : null;
@@ -82,7 +78,7 @@
             if (res && (res.code === 0 || res.code === 3)) {
                 optimisticVotes.update(v => ({...v, [release.id]: { vote: 0 }}));
             } else {
-                console.error('[AniDesk] Failed to remove vote:', res);
+                console.error('[Anisu] Failed to remove vote:', res);
             }
         } catch (error) {
             console.error(error);
@@ -102,23 +98,28 @@
 
 <div class="user-rating-container flex-column">
     <button
-        class="release-left-button flex-row play"
+        type="button"
+        class="rate-trigger-btn flex-row"
         class:voted={currentRating !== 0}
         onclick={(e) => { e.stopPropagation(); showDropdown = !showDropdown; }}
+        title={currentRating !== 0 ? `Ваша оценка: ${currentRating} ★` : "Поставить оценку"}
     >
-        <Icon
-            src={DownBtnIcon}
-            varColor={currentRating !== 0 ? "--background-color" : "--background-color"}
-            size={{ width: 17, height: 9 }}
-        />
-        {currentRating === 0 ? "Оценить" : rStyle.text}
+        {#if currentRating === 0}
+            <span class="star-icon-dim">★</span>
+            <span class="rating-btn-text">Оценить</span>
+        {:else}
+            <span class="star-icon-gold">★</span>
+            <span class="rating-btn-text gold">{currentRating} из 5</span>
+        {/if}
+        <span class="chevron-arrow" class:open={showDropdown}>▾</span>
     </button>
 
     {#if showDropdown}
-        <div class="dropdown-bookmark flex-column">
+        <div class="dropdown-rating-menu flex-column">
             {#each ratingTypes as r}
                 <button
-                    class="dropdown-bookmark-element flex-row"
+                    type="button"
+                    class="dropdown-rating-option flex-row"
                     class:selected={currentRating === r.type && r.type !== 0}
                     class:remove-vote={r.type === 0}
                     onclick={(e) => {
@@ -130,7 +131,16 @@
                         }
                     }}
                 >
-                    {r.text}
+                    {#if r.type === 0}
+                        <span class="remove-label">{r.text}</span>
+                    {:else}
+                        <span class="stars-preview flex-row">
+                            {#each Array(5) as _, i}
+                                <span class="star-char" class:filled={i < r.type}>★</span>
+                            {/each}
+                        </span>
+                        <span class="rating-num-tag">{r.type}</span>
+                    {/if}
                 </button>
             {/each}
         </div>
@@ -140,83 +150,156 @@
 <style>
     .user-rating-container {
         position: relative;
-        align-items: center;
         width: 100%;
-        justify-content: center;
+        box-sizing: border-box;
     }
 
-    .release-left-button {
-        width: 387px;
-        height: 48px;
+    .rate-trigger-btn {
+        width: 100%;
+        height: 46px;
+        min-height: 46px;
+        border-radius: 12px;
+        background-color: #1e1e1e;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: var(--main-text-color, #f5f5f4);
+        font-size: 14px;
+        font-weight: 600;
+        padding: 0 16px;
         align-items: center;
         justify-content: center;
-        border-radius: 50px;
-        min-height: 48px;
-        font-size: 16px;
-        margin-top: 15px;
-        background-color: var(--main-text-color);
-        color: var(--background-color);
-        font-weight: bold;
-        transition: all 0.2s;
+        gap: 8px;
         cursor: pointer;
-        border: none;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        box-sizing: border-box;
+        white-space: nowrap;
     }
 
-    .release-left-button:hover {
-        background-color: #c2c2c2;
+    .rate-trigger-btn:hover {
+        background-color: #262626;
+        border-color: rgba(255, 255, 255, 0.14);
     }
 
-    .release-left-button.voted {
-        background-color: #ffb300;
-        color: #121212;
-    }
-
-    .release-left-button.voted:hover {
-        background-color: #ffa000;
-    }
-
-    :global(.release-left-button svg) {
-        margin-right: 8px;
-    }
-
-    .dropdown-bookmark {
-        position: absolute;
-        top: 100%;
-        background-color: var(--alt-background-color);
-        padding: 10px 20px;
-        margin-top: 10px;
-        z-index: 100;
-        width: 350px;
-        border-radius: 20px;
-        margin-bottom: 20px;
-        box-shadow: 0px 4px 15px rgba(0, 0, 0, 0.5);
-    }
-
-    .dropdown-bookmark-element {
-        padding: 8px 0px;
-        justify-content: center;
-        transition: all 0.2s ease-in-out;
-        border-radius: 12px;
-        background: none;
-        border: none;
-        color: var(--main-text-color);
-        font-size: 16px;
-        cursor: pointer;
-    }
-
-    .dropdown-bookmark-element:hover {
-        background-color: var(--background-color);
-        color: #ffb300; /* Золотой цвет звезд при наведении */
-    }
-
-    .dropdown-bookmark-element.selected {
+    .rate-trigger-btn.voted {
+        background-color: rgba(255, 179, 0, 0.08);
+        border-color: rgba(255, 179, 0, 0.35);
         color: #ffb300;
-        background-color: var(--background-color);
-        font-weight: bold;
     }
 
-    .dropdown-bookmark-element.remove-vote:hover {
-        color: var(--main-text-color);
-        background-color: rgba(255, 0, 0, 0.15); /* Подсветка удаления оценки */
+    .rate-trigger-btn.voted:hover {
+        background-color: rgba(255, 179, 0, 0.14);
+        border-color: rgba(255, 179, 0, 0.5);
+    }
+
+    .star-icon-dim {
+        color: rgba(255, 255, 255, 0.35);
+        font-size: 15px;
+        line-height: 1;
+    }
+
+    .star-icon-gold {
+        color: #ffb300;
+        font-size: 15px;
+        line-height: 1;
+        text-shadow: 0 0 6px rgba(255, 179, 0, 0.5);
+    }
+
+    .rating-btn-text {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .rating-btn-text.gold {
+        color: #ffb300;
+    }
+
+    .chevron-arrow {
+        font-size: 12px;
+        color: var(--secondary-text-color, #a8a29e);
+        transition: transform 0.2s ease;
+        margin-left: 2px;
+    }
+
+    .chevron-arrow.open {
+        transform: rotate(180deg);
+    }
+
+    /* Меню выбора оценки */
+    .dropdown-rating-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        width: 190px;
+        background-color: #1a1a1a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 6px;
+        z-index: 1000;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+        box-sizing: border-box;
+        gap: 2px;
+    }
+
+    .dropdown-rating-option {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: transparent;
+        border: none;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+        box-sizing: border-box;
+    }
+
+    .dropdown-rating-option:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .dropdown-rating-option.selected {
+        background-color: rgba(255, 179, 0, 0.12);
+        box-shadow: inset 0 0 0 1px rgba(255, 179, 0, 0.3);
+    }
+
+    .stars-preview {
+        gap: 2px;
+        align-items: center;
+    }
+
+    .star-char {
+        font-size: 14px;
+        color: rgba(255, 255, 255, 0.2);
+        line-height: 1;
+    }
+
+    .star-char.filled {
+        color: #ffb300;
+    }
+
+    .rating-num-tag {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--secondary-text-color, #a8a29e);
+    }
+
+    .dropdown-rating-option.selected .rating-num-tag {
+        color: #ffb300;
+    }
+
+    .dropdown-rating-option.remove-vote {
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        margin-top: 4px;
+        padding-top: 8px;
+        justify-content: center;
+    }
+
+    .remove-label {
+        color: #ef4444;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .dropdown-rating-option.remove-vote:hover {
+        background-color: rgba(239, 68, 68, 0.1);
     }
 </style>

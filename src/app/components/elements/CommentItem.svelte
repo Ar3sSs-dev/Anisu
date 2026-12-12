@@ -1,47 +1,63 @@
 <script>
     export let comment;
     import { Lottie } from "lottie-svelte";
-    import BaseMainButton from "../buttons/BaseMainButton.svelte";
     import Icon from "./Icon.svelte";
     import upVoteIcon from "../../icons/upVote.svg";
     import downVoteIcon from "../../icons/downVote.svg";
     import ProfileAvatar from "../profile/ProfileAvatar.svelte";
     import { createEventDispatcher } from "svelte";
+
     const dispatch = createEventDispatcher();
 
-    let showedReply = false,
-        spoilerView = false;
+    let showedReply = false;
+    let spoilerView = false;
     let replies = [];
+    let repliesPage = 0;
+    let totalRepliesPages = 1;
+    let isLoadingReplies = false;
 
-    async function getAllReplies() {
-        let totalPages = 1;
-        let res = [];
+    $: hasMoreReplies = repliesPage < totalRepliesPages && replies.length < (comment.reply_count || 9999);
 
-        const firstPage = await anixApi.release.getCommentReplies({
-            id: comment.id,
-            page: 0,
-            sort: 0,
-        });
-        res = firstPage.content;
-        totalPages = firstPage.total_page_count;
-
-        for (let i = 1; i < totalPages; i++) {
-            const page = await anixApi.release.getCommentReplies({
+    async function loadMoreReplies(reset = false) {
+        if (isLoadingReplies) return;
+        if (reset) {
+            repliesPage = 0;
+            replies = [];
+        }
+        isLoadingReplies = true;
+        try {
+            const pageData = await anixApi.release.getCommentReplies({
                 id: comment.id,
-                page: i,
+                page: repliesPage,
                 sort: 0,
             });
-            res = res.concat(page.content);
+            if (pageData && pageData.content) {
+                totalRepliesPages = pageData.total_page_count || 1;
+                replies = reset ? pageData.content : [...replies, ...pageData.content];
+                repliesPage++;
+            }
+        } catch (err) {
+            console.error("Error loading replies:", err);
+        } finally {
+            isLoadingReplies = false;
         }
+    }
 
-        return res;
+    async function toggleReplies() {
+        if (showedReply) {
+            showedReply = false;
+            replies = [];
+            repliesPage = 0;
+        } else {
+            showedReply = true;
+            await loadMoreReplies(true);
+        }
     }
 
     async function setVote(vote) {
         const prevVote = comment.vote;
         const prevLikes = comment.likes_count;
 
-        //(comment.vote == 0 ? vote == 2 ? 1 : -1 : comment.vote != vote && vote == 2 ? 2 : comment.vote == vote ? vote == 2 ? -1 : 1 : -2)
         comment.likes_count =
             comment.likes_count +
             (comment.vote == 0
@@ -57,8 +73,13 @@
                     : -2);
         comment.vote = comment.vote == vote ? 0 : vote;
 
-        const request = await anixApi.release.voteComment(comment.id, vote);
-        if (request.code !== 0) {
+        try {
+            const request = await anixApi.release.voteComment(comment.id, vote);
+            if (request && request.code !== 0) {
+                comment.vote = prevVote;
+                comment.likes_count = prevLikes;
+            }
+        } catch (_) {
             comment.vote = prevVote;
             comment.likes_count = prevLikes;
         }
@@ -69,21 +90,21 @@
     <div class="comment-author flex-row">
         <div
             class="comment-author-image"
-            onclick={() => updateViewportComponent(9, comment.profile.id)}
+            onclick={() => updateViewportComponent(9, comment.profile?.id)}
         >
             <ProfileAvatar
-                src={comment.profile.avatar}
-                alt={comment.profile.login}
+                src={comment.profile?.avatar}
+                alt={comment.profile?.login}
                 size={{ width: 40, height: 40 }}
             />
         </div>
         <div class="comment-author-info flex-row">
             <div
                 class="comment-author-username flex-row"
-                onclick={() => updateViewportComponent(9, comment.profile.id)}
+                onclick={() => updateViewportComponent(9, comment.profile?.id)}
             >
-                {comment.profile.login}
-                {#if comment.profile.badge_url}
+                {comment.profile?.login}
+                {#if comment.profile?.badge_url}
                     {#if comment.profile.badge_url.endsWith(".json")}
                         <Lottie
                             src={comment.profile.badge_url}
@@ -99,7 +120,7 @@
                         />
                     {/if}
                 {/if}
-                {#if comment.profile.is_verified}
+                {#if comment.profile?.is_verified}
                     <div class="verified">
                         <img
                             height="20"
@@ -113,26 +134,39 @@
             <div class="comment-author-date flex-row">
                 {utils.returnTimeString(comment.timestamp * 1000)}
             </div>
-            <BaseMainButton
-                customClasses="comment-reply-button"
-                borderRadius={6}
-                height={25}
-                onClickCallback={() => {
-                    dispatch("notAvaliable");
+
+            <button
+                type="button"
+                class="comment-reply-action-btn flex-row"
+                title="Ответить на комментарий"
+                onclick={(e) => {
+                    e.stopPropagation();
+                    if (!anixApi?.client?.token) {
+                        dispatch("showAuthModal");
+                        return;
+                    }
+                    dispatch("replyToComment", {
+                        commentId: comment.id,
+                        authorLogin: comment.profile?.login || "пользователю",
+                        authorId: comment.profile?.id
+                    });
                 }}
-                ><img
-                    src="assets/icons/reply.svg"
-                    alt="reply"
-                /></BaseMainButton
             >
+                <span>Ответить</span>
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 17 4 12 9 7" />
+                    <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+                </svg>
+            </button>
         </div>
     </div>
     <div class="comment-message flex-row">
         <div class="comment-like-count flex-column">
             <button
                 class="upvote"
+                title="Нравится"
                 onclick={async () => {
-                    if (anixApi.client.token) {
+                    if (anixApi?.client?.token) {
                         await setVote(2);
                     } else {
                         dispatch("showAuthModal");
@@ -154,8 +188,9 @@
             >
             <button
                 class="downvote"
+                title="Не нравится"
                 onclick={async () => {
-                    if (anixApi.client.token) {
+                    if (anixApi?.client?.token) {
                         await setVote(1);
                     } else {
                         dispatch("showAuthModal");
@@ -196,25 +231,52 @@
             {#if comment.reply_count > 0}
                 <button
                     class="comment-reply-count"
-                    onclick={async () => {
-                        showedReply = !showedReply;
-                        replies = showedReply ? await getAllReplies() : [];
-                    }}
-                    ><img src="assets/icons/doubleReply.svg" alt="reply" />
+                    onclick={toggleReplies}
+                >
+                    <img src="assets/icons/doubleReply.svg" alt="reply" />
                     {showedReply ? "Скрыть" : "Показать"}
                     {comment.reply_count}
                     {utils.getNumericWord(comment.reply_count, [
                         "ответ",
                         "ответа",
                         "ответов",
-                    ])}</button
-                >
+                    ])}
+                </button>
             {/if}
             {#if showedReply && replies.length > 0}
                 <div class="comment-replies flex-column">
-                    {#each replies as reply}
-                        <svelte:self comment={reply}></svelte:self>
+                    {#each replies as reply (reply.id)}
+                        <svelte:self
+                            comment={reply}
+                            on:replyToComment={(e) => dispatch("replyToComment", e.detail)}
+                            on:showAuthModal={() => dispatch("showAuthModal")}
+                        />
                     {/each}
+
+                    {#if hasMoreReplies}
+                        <div class="replies-pagination-bar flex-row">
+                            <button
+                                type="button"
+                                class="replies-more-btn flex-row"
+                                disabled={isLoadingReplies}
+                                onclick={() => loadMoreReplies(false)}
+                            >
+                                {#if isLoadingReplies}
+                                    <span class="replies-spinner"></span>
+                                    <span>Загрузка...</span>
+                                {:else}
+                                    <span>Показать ещё ответы</span>
+                                {/if}
+                            </button>
+                            <button
+                                type="button"
+                                class="replies-hide-btn"
+                                onclick={toggleReplies}
+                            >
+                                Скрыть ответы
+                            </button>
+                        </div>
+                    {/if}
                 </div>
             {/if}
         </div>
@@ -255,7 +317,70 @@
     }
 
     .comment-replies {
-        margin-top: 5px;
+        margin-top: 8px;
+        padding-left: 8px;
+        border-left: 2px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .replies-pagination-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 10px;
+        margin-bottom: 6px;
+    }
+
+    .replies-more-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--main-text-color);
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .replies-more-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .replies-more-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .replies-hide-btn {
+        background: transparent;
+        border: none;
+        color: var(--secondary-text-color);
+        font-size: 13px;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 8px;
+        transition: color 0.15s ease;
+    }
+
+    .replies-hide-btn:hover {
+        color: var(--main-text-color);
+    }
+
+    .replies-spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: var(--main-text-color);
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
     }
 
     .spoiler-subtitle {
@@ -266,24 +391,52 @@
         width: 100%;
     }
 
-    :global(.comment-reply-button) {
-        padding-left: 8px;
-        padding-right: 8px;
-        margin-left: 10px;
+    .comment-reply-action-btn {
+        margin-left: 14px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 6px;
+        padding: 3px 8px;
+        color: var(--secondary-text-color);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.15s ease;
+    }
+
+    .comment-reply-action-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.16);
+        color: var(--main-text-color);
+    }
+
+    .comment-reply-action-btn svg {
+        opacity: 0.8;
     }
 
     .comment-reply-count {
         display: flex;
         margin-top: 12px;
-        font-size: 16px;
-        font-weight: bold;
+        font-size: 14px;
+        font-weight: 600;
         cursor: pointer;
-        color: var(--main-text-color);
+        color: var(--secondary-text-color);
         align-items: center;
+        background: transparent;
+        border: none;
+        padding: 4px 0;
+        transition: color 0.15s ease;
+    }
+
+    .comment-reply-count:hover {
+        color: var(--main-text-color);
     }
 
     .comment-reply-count img {
-        margin-right: 5px;
+        margin-right: 6px;
     }
 
     .comment {
@@ -320,6 +473,22 @@
         flex-direction: column;
     }
 
+    .upvote, .downvote {
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.15s ease;
+    }
+
+    .upvote:hover, .downvote:hover {
+        transform: scale(1.15);
+    }
+
     .upvote {
         margin-bottom: 5px;
     }
@@ -338,7 +507,7 @@
 
     .comment-author-username {
         align-items: center;
-        font-size: 16px;
+        font-size: 15px;
         font-weight: bold;
         color: var(--main-text-color);
         cursor: pointer;

@@ -6,85 +6,186 @@
     import utils from "../utils";
     import OfflineRelease from "./OfflineRelease.svelte";
 
-    import { onMount } from "svelte";
-    import { downloadProgressStore } from "../components/stores/downloadProgressStore";
+    import { onMount, onDestroy } from "svelte";
+    import { downloadProgressStore, downloadEventStore } from "../components/stores/downloadProgressStore";
+    import { offlineTotalCount } from "../components/stores/contextMenuStore.js";
 
-    let library = offlineApi.getLibrary();
+    let releases = [];
     let activeDownloads = [];
+    let isLoading = true;
+
     $: progresses = $downloadProgressStore;
 
-    onMount(async () => {
-        activeDownloads = await offlineApi.getActiveDownloads();
+    async function refreshData() {
+        if (!window.offlineApi) {
+            isLoading = false;
+            return;
+        }
+        try {
+            const [lib, active] = await Promise.all([
+                offlineApi.getLibrary().catch(() => []),
+                offlineApi.getActiveDownloads().catch(() => [])
+            ]);
+            releases = lib || [];
+            activeDownloads = active || [];
+            const extraActive = (activeDownloads || []).filter(a => !(releases || []).find(r => r.id === a.animeMeta?.id)).length;
+            $offlineTotalCount = (releases?.length || 0) + extraActive;
+        } finally {
+            isLoading = false;
+        }
+    }
+
+    let unsubEvents;
+    let pollInterval;
+
+    onMount(() => {
+        refreshData();
+
+        if (downloadEventStore) {
+            unsubEvents = downloadEventStore.subscribe(event => {
+                if (!event) return;
+                // Full reload on complete (100%), cancel (-1), or error
+                if (event.percent === 100 || event.percent === -1 || event.type === 'error') {
+                    refreshData();
+                } else if (typeof event.percent === 'number') {
+                    // Update progress in-place for active downloads array to trigger instant reactivity
+                    let changed = false;
+                    for (const d of activeDownloads) {
+                        if (d.downloadId === event.id || `${d.animeMeta?.id}_${d.episodeMeta?.id}` === event.id) {
+                            if (d.percent !== event.percent) {
+                                d.percent = event.percent;
+                                changed = true;
+                            }
+                        }
+                    }
+                    if (changed) {
+                        activeDownloads = [...activeDownloads];
+                    }
+                }
+            });
+        }
+
+        // Periodic poll every 2.5 seconds to sync external download starts/cancels
+        pollInterval = setInterval(() => {
+            refreshData();
+        }, 2500);
     });
 
-    function openFolder() {
-        offlineApi.openFolder();
-    }
-    
-    // Group active downloads by animeId
-    $: activeAnime = Object.values(activeDownloads.reduce((acc, d) => {
-        if (!acc[d.animeMeta.id]) {
-            acc[d.animeMeta.id] = { ...d.animeMeta, episodes_count: 0, activeEpId: d.episodeMeta.id, downloadId: d.downloadId };
+    onDestroy(() => {
+        if (unsubEvents) unsubEvents();
+        if (pollInterval) clearInterval(pollInterval);
+    });
+
+    // Group active downloads by animeId, dynamically advancing to next episode when one finishes
+    $: activeAnime = (() => {
+        const groups = {};
+        for (const d of activeDownloads) {
+            const aId = d.animeMeta?.id;
+            if (!aId) continue;
+            const p = progresses[d.downloadId] ?? d.percent ?? 0;
+
+            if (!groups[aId]) {
+                groups[aId] = {
+                    ...d.animeMeta,
+                    episodes_count: 0,
+                    activeEpId: d.episodeMeta?.id,
+                    downloadId: d.downloadId,
+                    percent: p
+                };
+            } else {
+                const currentP = progresses[groups[aId].downloadId] ?? groups[aId].percent ?? 0;
+                // If currently tracked episode finished (100%) but this episode is active/queued, advance!
+                if (currentP >= 100 && p < 100) {
+                    groups[aId].activeEpId = d.episodeMeta?.id;
+                    groups[aId].downloadId = d.downloadId;
+                    groups[aId].percent = p;
+                } else if (p > 0 && p < 100 && currentP === -2) {
+                    // Prioritize currently downloading over queued
+                    groups[aId].activeEpId = d.episodeMeta?.id;
+                    groups[aId].downloadId = d.downloadId;
+                    groups[aId].percent = p;
+                }
+            }
         }
-        return acc;
-    }, {}));
+        // Filter out completed ones (they will be rendered in releases)
+        return Object.values(groups).filter(a => {
+            const p = progresses[a.downloadId] ?? a.percent ?? 0;
+            return p < 100;
+        });
+    })();
+
+    $: completedReleases = releases.filter(r => !activeAnime.find(a => a.id === r.id));
 
 </script>
 
 <MetaInfo subTitle="Загрузки" />
 
-<div class="releases-type flex-row" tabindex="-1">
-    <button class="releases-type-title flex-column selected">Скачанное</button>
-</div>
 <div tabindex="-1" class="releases-container flex-column">
-    <div class="flex-row releases-title">
-        <span>Загруженные видео для офлайн просмотра</span>
-        <button class="open-folder-btn" onclick={openFolder}>Открыть папку</button>
-    </div>
-    {#await library}
+    {#if isLoading && releases.length === 0 && activeAnime.length === 0}
         <Preloader />
-    {:then Releases}
-        {#if Releases.length === 0 && activeAnime.length === 0}
-            <div class="empty-state">У вас пока нет скачанных серий.</div>
-        {:else}
-            <div class="cards-grid">
-                {#each activeAnime as anime}
-                    {@const p = progresses[anime.downloadId] ?? anime.percent ?? 0}
-                    {@const libAnime = Releases.find(r => r.id === anime.id)}
-                    <AnimeColumnCard 
-                        onClickOverride={() => updateViewportComponent(OfflineRelease, { anime: { id: anime.id, title_ru: anime.title_ru || anime.title || anime.name, image: anime.image, episodes: libAnime?.episodes || [] } })}
-                        anime={{
-                        id: anime.id,
-                        title_ru: anime.title_ru || anime.title || anime.name || 'Загрузка...',
-                        image: anime.image,
-                        episodes_released: libAnime?.episodes?.length || 0,
-                        episodes_total: libAnime?.episodes?.length || 0,
-                        grade: anime.grade ?? null,
-                        status: anime.status ?? null,
-                        profile_list_status: anime.profile_list_status ?? 0
-                    }}>
-                        <div style="color: #4CAF50; font-size: 13px; margin-top: -5px; margin-bottom: 5px; font-weight: bold; display: flex; align-items: center;">
-                            Загрузка: {Math.round(p)}%
+    {:else if completedReleases.length === 0 && activeAnime.length === 0}
+        <div class="empty-state">У вас пока нет скачанных серий.</div>
+    {:else}
+        <div class="cards-grid">
+            {#each activeAnime as anime (anime.id)}
+                {@const p = progresses[anime.downloadId] ?? anime.percent ?? 0}
+                {@const libAnime = releases.find(r => r.id === anime.id)}
+                <AnimeColumnCard 
+                    onClickOverride={() => updateViewportComponent(OfflineRelease, { anime: { id: anime.id, title_ru: anime.title_ru || anime.title || anime.name, image: anime.image, episodes: libAnime?.episodes || [], episodes_total: libAnime?.episodes_total || anime.episodes_total || 0 } })}
+                    anime={{
+                    id: anime.id,
+                    title_ru: anime.title_ru || anime.title || anime.name || 'Загрузка...',
+                    image: anime.image,
+                    episodes_released: libAnime?.episodes?.length || 0,
+                    episodes_total: libAnime?.episodes_total || libAnime?.episodes?.length || 0,
+                    grade: anime.grade ?? null,
+                    status: anime.status ?? null,
+                    profile_list_status: anime.profile_list_status ?? 0
+                }}>
+                    <div class="offline-active-meta">
+                        <div class="offline-active-header">
+                            <span class="offline-active-label" class:queued={p === -2}>
+                                {#if p === -2}
+                                    В очереди
+                                {:else}
+                                    Загрузка {Math.round(p)}%
+                                {/if}
+                            </span>
+                            <button class="offline-card-cancel-btn" onclick={async (e) => {
+                                e.stopPropagation();
+                                if (anime.activeEpId) {
+                                    await offlineApi.cancelDownload(anime.id, anime.activeEpId);
+                                } else {
+                                    await offlineApi.cancelAllDownloads(anime.id);
+                                }
+                                downloadProgressStore.update(s => { delete s[anime.downloadId]; return { ...s }; });
+                                refreshData();
+                            }} title="Отменить загрузку">
+                                ✕
+                            </button>
                         </div>
-                    </AnimeColumnCard>
-                {/each}
-                {#each Releases.filter(r => !activeAnime.find(a => a.id === r.id)) as Release}
-                    <AnimeColumnCard 
-                        onClickOverride={() => updateViewportComponent(OfflineRelease, { anime: Release })}
-                        anime={{
-                        id: Release.id,
-                        title_ru: Release.title_ru || Release.title || Release.name || 'Без названия',
-                        image: Release.image,
-                        episodes_released: Release.episodes?.length || 0,
-                        episodes_total: Release.episodes?.length || 0,
-                        grade: Release.grade ?? null,
-                        status: Release.status ?? null,
-                        profile_list_status: Release.profile_list_status ?? 0
-                    }} />
-                {/each}
-            </div>
-        {/if}
-    {/await}
+                        <div class="offline-track">
+                            <div class="offline-fill" class:queued={p === -2} style="width: {p === -2 ? '100%' : `${Math.max(4, Math.round(p))}%`}"></div>
+                        </div>
+                    </div>
+                </AnimeColumnCard>
+            {/each}
+            {#each completedReleases as Release (Release.id)}
+                <AnimeColumnCard 
+                    onClickOverride={() => updateViewportComponent(OfflineRelease, { anime: Release })}
+                    anime={{
+                    id: Release.id,
+                    title_ru: Release.title_ru || Release.title || Release.name || 'Без названия',
+                    image: Release.image,
+                    episodes_released: Release.episodes?.length || 0,
+                    episodes_total: Release.episodes_total || Release.episodes?.length || 0,
+                    grade: Release.grade ?? null,
+                    status: Release.status ?? null,
+                    profile_list_status: Release.profile_list_status ?? 0
+                }} />
+            {/each}
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -97,19 +198,6 @@
         font-size: 16px;
     }
 
-    .open-folder-btn {
-        background-color: var(--select-button-color);
-        color: var(--main-text-color);
-        border: none;
-        padding: 5px 15px;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
-
-    .open-folder-btn:hover {
-        background-color: var(--select-button-left-color);
-    }
 
     .cards-grid {
         display: grid;
@@ -124,74 +212,71 @@
         overflow-y: auto;
     }
 
-    .releases-title {
-        margin-top: var(--margin-title, 16px);
-        margin-left: 23px;
-        margin-right: 23px;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .releases-type {
-        width: 100%;
-        height: 50px;
-        justify-content: center;
-        align-items: center;
-        position: sticky;
-        top: 0;
-        background-color: var(--background-color);
-        z-index: 1;
-    }
-
-    .releases-type-title {
-        margin-right: auto;
-        height: 100%;
-        padding-left: 20px;
-        padding-right: 20px;
-        font-size: 16px !important;
+    .offline-active-meta {
         display: flex;
-        justify-content: center;
-        align-items: center;
-        color: var(--third-text-color);
-        transition: all 0.3s ease;
-        font-weight: 400;
-        position: relative;
-    }
-
-    .releases-type-title:hover {
-        cursor: pointer;
-        background-color: var(--alt-background-color);
-    }
-
-    .selected {
-        font-weight: bold;
-        color: var(--main-text-color);
-    }
-
-    .selected:hover {
-        background-color: var(--background-color);
-        cursor: default;
-    }
-
-    .selected::after {
-        content: "";
-        position: absolute;
-        bottom: 0;
-        left: 0;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: -4px;
+        margin-bottom: 6px;
         width: 100%;
-        height: 2px;
-        background-color: var(--main-text-color);
-        animation: line-grow 0.5s cubic-bezier(0.55, 0, 0.1, 1) forwards;
     }
 
-    @keyframes line-grow {
-        0% {
-            width: 0;
-            left: 50%;
-        }
-        100% {
-            width: 100%;
-            left: 0;
-        }
+    .offline-active-header {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .offline-active-label {
+        color: #4CAF50;
+        font-size: 13px;
+        font-weight: bold;
+    }
+
+    .offline-active-label.queued {
+        color: #FFC107;
+    }
+
+    .offline-card-cancel-btn {
+        background: rgba(244, 67, 54, 0.15);
+        border: 1px solid rgba(244, 67, 54, 0.3);
+        color: #ff5252;
+        border-radius: 50%;
+        width: 18px;
+        height: 18px;
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.15s, transform 0.15s;
+        padding: 0;
+    }
+
+    .offline-card-cancel-btn:hover {
+        background: rgba(244, 67, 54, 0.35);
+        transform: scale(1.15);
+    }
+
+    .offline-track {
+        width: 100%;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 2px;
+        overflow: hidden;
+    }
+
+    .offline-fill {
+        height: 100%;
+        background: #4CAF50;
+        border-radius: 2px;
+        will-change: width;
+        transition: width 0.3s ease;
+    }
+
+    .offline-fill.queued {
+        background: #FFC107;
+        opacity: 0.6;
     }
 </style>

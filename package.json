@@ -1,7 +1,8 @@
 {
-  "name": "anidesk",
-  "version": "2.1.1",
-  "description": "Unofficial desktop client of Anixart",
+  "name": "anisu",
+  "productName": "Anisu",
+  "version": "3.3.1",
+  "description": "Anisu - Unofficial desktop client of Anixart",
   "main": "./src/main.js",
   "scripts": {
     "test": "vitest run",
@@ -18,7 +19,7 @@
   "keywords": [
     "anixart"
   ],
-  "author": "DesConnet, hack1exe",
+  "author": "Ar3sSs-dev",
   "license": "GPL-2.0",
   "devDependencies": {
     "@babichjacob/svelte-localstorage": "^1.1.2",

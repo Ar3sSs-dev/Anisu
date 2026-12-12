@@ -45,7 +45,8 @@
         height: var(--height, 0%);
         border-radius: 10px 10px 0px 0px;
         margin-bottom: 5px;
-        transition: height 0.3s ease;
+        will-change: height;
+        transition: height 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .watch-dynamic-column {
@@ -53,5 +54,6 @@
         margin-right: 15px;
         justify-content: end;
         height: 100%;
+        contain: layout;
     }
 </style>

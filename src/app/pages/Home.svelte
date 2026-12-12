@@ -9,15 +9,29 @@
     import BaseMainButton from "../components/buttons/BaseMainButton.svelte";
     import { fade } from "svelte/transition";
     import { pageCache } from "../components/stores/pageCache.js";
+    import { homeFeedType, showFeedSettingsModal } from "../components/stores/homeFeedStore.js";
     import { get } from "svelte/store";
     import { onDestroy } from "svelte";
 
-    export let args;
+    export let args = { typeReleases: 0 };
+    if (!args || typeof args !== 'object') args = { typeReleases: 0 };
+    $: if (!args || typeof args !== 'object') args = { typeReleases: 0 };
+
     let page = 0;
     let filterArgs = { sort: 0, status_id: null, category_id: null };
     let allData = [];
     let firstData = null;
     let updateInfo = false;
+
+    // Реактивная связь с селектором ленты в сайдбаре
+    $: if ($homeFeedType !== undefined && $homeFeedType !== (args?.typeReleases ?? 0)) {
+        setReleasesType($homeFeedType);
+    }
+
+    $: if ($showFeedSettingsModal) {
+        showSettingsModal = true;
+        $showFeedSettingsModal = false;
+    }
 
     // Состояние фильтра «Моей вкладки»
     let isMyFeedConfigured = false;
@@ -84,7 +98,7 @@
     }
 
     async function getMainPage() {
-        if (args.typeReleases === 0) {
+        if ((args?.typeReleases ?? 0) === 0) {
             loadMyFeedData(false);
         } else {
             const data = await anixApi.release.filter(page, filterArgs, true);
@@ -93,22 +107,47 @@
         }
     }
 
+    import { bookmarkUpdateStore } from "../components/stores/bookmarkUpdateStore.js";
+    import { updateCachedReleaseStatus } from "../components/stores/pageCache.js";
+
+    const unsubscribeBookmark = bookmarkUpdateStore.subscribe(evt => {
+        if (!evt) return;
+        updateCachedReleaseStatus(evt.releaseId, evt.status, evt.isFavorite);
+        const updateItem = (item) => {
+            if (!item) return item;
+            if (item.id === evt.releaseId || item.release?.id === evt.releaseId) {
+                const target = item.release || item;
+                if (evt.status !== null && evt.status !== undefined) target.profile_list_status = evt.status;
+                if (evt.isFavorite !== null && evt.isFavorite !== undefined) target.is_favorite = evt.isFavorite;
+            }
+            return item;
+        };
+        if (Array.isArray(allData)) allData = allData.map(updateItem);
+        if (firstDataResolved && Array.isArray(firstDataResolved.content)) {
+            firstDataResolved.content = firstDataResolved.content.map(updateItem);
+            firstDataResolved = { ...firstDataResolved };
+        }
+    });
+
     function initFilterArgs(type) {
         switch (type) {
             case 1: // Последние
-                filterArgs = { sort: 0, status_id: null, category_id: null };
+                filterArgs = { sort: 0 };
                 break;
             case 2: // Онгоинги
-                filterArgs = { sort: 0, status_id: 2, category_id: null };
+                filterArgs = { sort: 2, status_id: 2 };
                 break;
             case 3: // Анонсы
-                filterArgs = { sort: 0, status_id: 3, category_id: null };
+                filterArgs = { sort: 0, status_id: 3 };
                 break;
             case 4: // Завершенные
-                filterArgs = { sort: 0, status_id: 1, category_id: null };
+                filterArgs = { sort: 0, status_id: 1 };
                 break;
             case 5: // Фильмы
-                filterArgs = { sort: 0, status_id: null, category_id: 2 };
+                filterArgs = { sort: 0, category_id: 2 };
+                break;
+            default:
+                filterArgs = { sort: 0 };
                 break;
         }
     }
@@ -123,7 +162,7 @@
     }
 
     function setReleasesType(type) {
-        if (args.typeReleases === type) return;
+        if ((args?.typeReleases ?? 0) === type) return;
         let viewport = document.getElementById("viewport");
 
         if (typeof window.cancelActiveRequests === 'function') {
@@ -132,7 +171,7 @@
 
         if (firstDataResolved) {
             pageCache.update(cache => {
-                cache[`Home_${args.typeReleases}`] = {
+                cache[`Home_${args?.typeReleases ?? 0}`] = {
                     page,
                     allData,
                     firstDataResolved,
@@ -144,7 +183,7 @@
             });
         }
 
-        args.typeReleases = type;
+        if (args) args.typeReleases = type;
         page = 0;
         allData = [];
 
@@ -166,15 +205,15 @@
                 firstData = anixApi.release.filter(page, filterArgs, true);
             }
         }
-        viewport.scrollTop = 0;
+        if (viewport) viewport.scrollTop = 0;
     }
 
     // Инициализация при старте
-    if (args.typeReleases === undefined) {
+    if (args && args.typeReleases === undefined) {
         args.typeReleases = 0;
     }
 
-    const cacheKey = `Home_${args.typeReleases}`;
+    const cacheKey = `Home_${args?.typeReleases ?? 0}`;
     const cached = get(pageCache)[cacheKey];
     if (cached) {
         page = cached.page;
@@ -185,18 +224,19 @@
         isMyFeedConfigured = cached.isMyFeedConfigured;
         myFeedFilter = cached.myFeedFilter;
     } else {
-        if (args.typeReleases === 0) {
+        if ((args?.typeReleases ?? 0) === 0) {
             loadMyFeedData(true);
         } else {
-            initFilterArgs(args.typeReleases);
+            initFilterArgs(args?.typeReleases ?? 0);
             firstData = anixApi.release.filter(page, filterArgs, true);
         }
     }
 
     onDestroy(() => {
+        unsubscribeBookmark();
         if (firstDataResolved) {
             pageCache.update(cache => {
-                cache[`Home_${args.typeReleases}`] = {
+                cache[`Home_${args?.typeReleases ?? 0}`] = {
                     page,
                     allData,
                     firstDataResolved,
@@ -219,56 +259,13 @@
             await getMainPage();
         }
     });
+
 </script>
 
 <MetaInfo subTitle="Главная" />
 
-<div class="releases-type flex-row">
-    {#if args?.typeReleases === 0}
-        <button
-            class="releases-filter-btn flex-column justify-center align-center"
-            onclick={() => showSettingsModal = true}
-            title="Настройки вкладки"
-            transition:fade={{ duration: 150 }}
-        >
-            <Icon src={filterIcon} size={{ width: 22, height: 22 }} varColor="--main-text-color" />
-        </button>
-    {/if}
-
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 0}
-        onclick={() => setReleasesType(0)}>Моя вкладка</button
-    >
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 1}
-        onclick={() => setReleasesType(1)}>Последние</button
-    >
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 2}
-        onclick={() => setReleasesType(2)}>Онгоинги</button
-    >
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 3}
-        onclick={() => setReleasesType(3)}>Анонсы</button
-    >
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 4}
-        onclick={() => setReleasesType(4)}>Завершенные</button
-    >
-    <button
-        class="releases-type-title flex-column"
-        class:selected={args?.typeReleases == 5}
-        onclick={() => setReleasesType(5)}>Фильмы</button
-    >
-</div>
-
 <div class="releases-container flex-column">
-    {#if args.typeReleases === 0 && !isMyFeedConfigured}
+    {#if (args?.typeReleases ?? 0) === 0 && !isMyFeedConfigured}
         <div class="my-tab-placeholder flex-column align-center justify-center">
             <div class="placeholder-image-container">
                 <!-- Стилизованная CSS-иллюстрация вместо тяжелой картинки -->
@@ -287,7 +284,7 @@
         {#await firstData}
             <Preloader />
         {:then Releases}
-            {#if args.typeReleases === 0 && (!Releases.content || (Releases.content.length === 0 && allData.length === 0))}
+            {#if (args?.typeReleases ?? 0) === 0 && (!Releases.content || (Releases.content.length === 0 && allData.length === 0))}
                 <div class="my-tab-placeholder flex-column align-center justify-center">
                     <span class="placeholder-title">Ничего не найдено</span>
                     <span class="placeholder-desc">Попробуйте изменить настройки фильтра</span>
@@ -304,19 +301,21 @@
                 </div>
             {/if}
         {:catch error}
-            <div class="my-tab-placeholder flex-column align-center justify-center">
-                <span class="placeholder-title">Ошибка загрузки</span>
-                <span class="placeholder-desc">{error.message === 'Timeout' ? 'Превышено время ожидания ответа от сервера (Timeout)' : error.message}</span>
-                <BaseMainButton style="primary" width="160px" height="38" onClickCallback={() => {
-                    page = 0;
-                    allData = [];
-                    if (args.typeReleases === 0) {
-                        loadMyFeedData(true);
-                    } else {
-                        firstData = anixApi.release.filter(page, filterArgs, true);
-                    }
-                }}>Повторить</BaseMainButton>
-            </div>
+            {#if !(error?.name === 'AbortError' || error?.message?.includes('AbortError') || error?.message?.includes('aborted') || error?.message?.includes('signal is aborted'))}
+                <div class="my-tab-placeholder flex-column align-center justify-center">
+                    <span class="placeholder-title">Ошибка загрузки</span>
+                    <span class="placeholder-desc">{error.message === 'Timeout' ? 'Превышено время ожидания ответа от сервера (Timeout)' : error.message}</span>
+                    <BaseMainButton style="primary" width="160px" height="38" onClickCallback={() => {
+                        page = 0;
+                        allData = [];
+                        if ((args?.typeReleases ?? 0) === 0) {
+                            loadMyFeedData(true);
+                        } else {
+                            firstData = anixApi.release.filter(page, filterArgs, true);
+                        }
+                    }}>Повторить</BaseMainButton>
+                </div>
+            {/if}
         {/await}
     {/if}
 </div>
@@ -341,77 +340,6 @@
         width: 100%;
         height: 100%;
         position: relative;
-    }
-
-    .releases-type {
-        width: 100%;
-        height: 50px;
-        margin-top: 20px;
-        justify-content: center;
-        align-items: center;
-        position: sticky;
-        top: 0;
-        background-color: var(--background-color);
-        z-index: 1;
-        border-bottom: 1px solid var(--rate-back-color);
-    }
-
-    .releases-filter-btn {
-        position: absolute;
-        left: 20px;
-        top: 14px;
-        width: 22px;
-        height: 22px;
-        border-radius: 4px;
-        background-color: transparent;
-        border: none;
-        padding: 0;
-        box-sizing: border-box;
-        cursor: pointer;
-        transition: background-color 0.2s, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        will-change: transform;
-    }
-
-    .releases-filter-btn:hover {
-        background-color: var(--alt-gray-background-color);
-        transform: scale(1.15);
-    }
-
-    .releases-filter-btn:hover :global(svg) {
-        filter: drop-shadow(0 0 8px var(--main-text-color));
-    }
-
-    .releases-type-title {
-        height: 100%;
-        padding-left: 20px;
-        padding-right: 20px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        color: var(--third-text-color);
-        transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        font-weight: 500;
-        font-size: 16px;
-        position: relative;
-        will-change: transform;
-    }
-
-    .releases-type-title:hover {
-        cursor: pointer;
-        color: var(--main-text-color);
-        text-shadow: 0 0 10px var(--main-text-color);
-        transform: scale(1.1);
-    }
-
-    .selected {
-        font-weight: bold;
-        color: var(--main-text-color);
-        text-shadow: 0 0 10px var(--main-text-color);
-        transform: scale(1.1);
-    }
-
-    .selected:hover {
-        cursor: default;
     }
 
     /* Стили заглушки «Моей вкладки» */
@@ -457,12 +385,12 @@
 
     @keyframes line-grow {
         0% {
-            width: 0;
-            left: 50%;
+            transform: scaleX(0);
+            opacity: 0;
         }
         100% {
-            width: 100%;
-            left: 0;
+            transform: scaleX(1);
+            opacity: 1;
         }
     }
 </style>

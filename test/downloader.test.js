@@ -50,7 +50,7 @@ describe('Downloader Library Tests', () => {
   });
 
   it('should save and load library successfully', async () => {
-    const testData = [{ id: 123, title: 'Test Anime', episodes: [] }];
+    const testData = [{ id: 123, title: 'Test Anime', title_ru: 'Test Anime', episodes: [] }];
     await downloader.saveLibrary(testData);
     
     // Check file exists

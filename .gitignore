@@ -12,3 +12,4 @@ package-lock.json
 .vs/
 *.log
 app.asar.bak*
+.agents/
